@@ -34,9 +34,18 @@ An existing hosted Supabase Edge Function **cannot** call your PC’s 127.0.0.1.
 
 Copy the root `.env.example` to `.env` and configure both publicly usable Supabase variables and the secret internal token. Run `docker compose up --build`. This starts the Vite development server and scheduler on **loopback** ports 5173/8080. It does not provision Supabase, configure the Edge gateway or make the scheduler accessible from a hosted Edge service. Do not change loopback exposure to internet-facing just to bypass this restriction. Stop with `docker compose down`. Docker runtime was not available during this checkpoint’s validation.
 
-## 3. Recommended zero-cost staging scheduler: Render Free Docker
+## 3. Preferred card-free staging scheduler: Railway Free Docker
 
-As checked 26 December 2026 IST, the [Render Free web service](https://render.com/docs/free) is a viable no-payment-method **staging** option: 512 MB RAM, shared 750 free instance hours per workspace/month, approximately one-minute wake after 15 idle minutes, ephemeral filesystem. It may suspend or restart, and bandwidth/build quotas apply. Do not add a paid database/disks/background worker or enable billing/chargeable upgrades merely to deploy ChronoPlan. Check the plan and usage before confirming. [Docker deployment](https://render.com/docs/docker) and [Blueprint reference](https://render.com/docs/blueprint-spec).
+[Railway Free](https://docs.railway.com/pricing/free-plan) advertises a $0 plan with a $5 monthly resource allowance and no card; new accounts may start with a one-time, no-payment 30-day trial. Confirm your own workspace plan and shift to recurring Free after the trial if required. Services sleep on outbound inactivity and stop when the allowance expires. This is an intermittent staging host, not commercial availability.
+
+1. Connect the reviewed GitHub commit/branch to **one** Railway service in a dedicated staging project; root directory `/apps/scheduler`, Dockerfile `Dockerfile`, one replica, sleep enabled, 1 vCPU and 500 MB RAM maximum, health path `/health`, no extra database, disk or agent services. Leave Supabase and GitHub Pages unchanged.
+2. Configure the same protected runtime variables documented in the Render-compatible table below. Use exactly the same generated internal token in the scheduler and Supabase Edge secrets. Do not put secret keys in source or in frontend variables.
+3. Generate a Railway-provided HTTPS domain. Verify `/health` returns HTTP 200 with status ok, OR-Tools CP-SAT, durable mode and durableConfigured true; unauthenticated validation must return 401. Confirm no billing upgrade or paid resource.
+4. Configure the dedicated Supabase Edge gateway and use a fictional isolated tenant to verify the actual job, durable callback, validation and draft application. Railway staging completed those checks on 26 Dec 2026 (IST); neither actual timetables nor public links were changed. See PROJECT_PROGRESS.md.
+
+### Alternative: Render Free Docker (account verification required)
+
+The [Render Free web service](https://render.com/docs/free) offers a **staging** compute option, but Render rejected service creation on this account without payment information; it is not guaranteed card-free: 512 MB RAM, shared 750 free instance hours per workspace/month, approximately one-minute wake after 15 idle minutes, ephemeral filesystem. It may suspend or restart, and bandwidth/build quotas apply. Do not add a paid database/disks/background worker or enable billing/chargeable upgrades merely to deploy ChronoPlan. Check the plan and usage before confirming. [Docker deployment](https://render.com/docs/docker) and [Blueprint reference](https://render.com/docs/blueprint-spec).
 
 A supported new Hugging Face Docker/compute Space now needs a subscription even if its CPU hardware price is zero ([official Spaces docs](https://huggingface.co/docs/hub/spaces-overview)). Google Cloud Run requires an active billing account even for Free Tier ([Cloud Billing docs](https://docs.cloud.google.com/docs/get-started/learn-about-billing)). Ordinary Cloudflare Pages/Workers cannot run this native OR-Tools Python executable. Use the portable Dockerfile on an explicitly authorized compatible container provider; do not promise free commercial uptime.
 
@@ -67,8 +76,8 @@ A supported new Hugging Face Docker/compute Space now needs a subscription even 
 1. In the **dedicated** Supabase project apply all approved migrations in order, including `021_scheduler_jobs.sql` (and 020 before it). This stores tenant/draft/revision-bound jobs and leases with no direct client access. Do not apply to an unrelated existing project.
 2. Set Edge Function secrets through protected settings:
 
-   - `SCHEDULER_URL`: the Render service's HTTPS origin, without a path.
-   - `SCHEDULER_INTERNAL_TOKEN`: exact runtime token from Render, never a Vite variable.
+   - `SCHEDULER_URL`: the Railway or Render service's HTTPS origin, without a path.
+   - `SCHEDULER_INTERNAL_TOKEN`: exact runtime token from the scheduler host, never a Vite variable.
 
    Hosted Supabase injects its own URL, public anon key and service-role key **inside** Edge. The worker does not receive the service-role key. Browser actions use Auth `getUser` plus editor permission scoped to the requested organization; worker callbacks use a separately checked scheduler token and per-attempt UUID lease, with narrowly authorized service-role RPCs.
 3. Deploy only this function via CLI after verifying the selected project:
