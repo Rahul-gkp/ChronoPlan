@@ -1,8 +1,10 @@
-import {CalendarDays,ChevronLeft,ChevronRight,Clock3,GraduationCap,LockKeyhole,MapPin,Moon,Plus,Sun,Sunrise,Users,Building2,ChevronRight as OpenIcon} from 'lucide-react';
+import {CalendarDays,ChevronLeft,ChevronRight,Clock3,GraduationCap,LockKeyhole,MapPin,Moon,Plus,Sun,Sunrise,Users,Building2,CheckSquare,Square,ChevronRight as OpenIcon} from 'lucide-react';
 import type {DragEvent} from 'react';
 import type {Session,ScheduleVersion} from '../../../packages/shared-types';
 import type {Master} from './api';
 import {isoDay,localTime,mins,label,names} from './studioUtils';
+import SessionGestureHandles from './SessionGestureHandles';
+import type {GestureMode} from './draftEditing';
 
 type PeriodId='morning'|'afternoon'|'evening';
 const periods=[{id:'morning' as const,title:'Morning',Icon:Sunrise,description:'Before noon'},{id:'afternoon' as const,title:'Afternoon',Icon:Sun,description:'12:00 – 17:00'},{id:'evening' as const,title:'Evening',Icon:Moon,description:'From 17:00'}];
@@ -30,8 +32,9 @@ type Props={
  onSelectDay:(day:string)=>void;onPrevious:()=>void;onNext:()=>void;canPrevious:boolean;canNext:boolean;
  onOpen:(s:Session)=>void;onCreate:(day:string,time?:string)=>void;
  onDrop:(ev:DragEvent,day:string)=>void;
+ selecting?:boolean;selectedIds?:Set<string>;arranging?:boolean;onGesture?:(session:Session,mode:GestureMode)=>void;
 };
-export default function AcademicPlanner({m,version,day,days,entries,canEdit,teacherText,isExam,onSelectDay,onPrevious,onNext,canPrevious,canNext,onOpen,onCreate,onDrop}:Props){
+export default function AcademicPlanner({m,version,day,days,entries,canEdit,teacherText,isExam,onSelectDay,onPrevious,onNext,canPrevious,canNext,onOpen,onCreate,onDrop,selecting=false,selectedIds,arranging=false,onGesture}:Props){
  const groups=groupAgenda(entries,day,m.timezone);
  const dayEntries=groups.flatMap(g=>g.entries);
  const scheduled=dayEntries.filter(e=>e.status!=='cancelled');
@@ -69,13 +72,13 @@ export default function AcademicPlanner({m,version,day,days,entries,canEdit,teac
       const subject=e.subjectId?label(m.subjects,e.subjectId):'No subject';
       return <li className="planner-row" key={e.id}>
        <div className="planner-time"><strong>{start}</strong><span>{end}</span></div>
-       <button type="button" className={`session planner-event planner-event-${toneFor(e,exam)}${e.status==='cancelled'?' cancelled':''}`} draggable={canEdit&&!e.locked} onDragStart={ev=>ev.dataTransfer.setData('text/plain',e.id)} onClick={()=>onOpen(e)}>
-        <span className="planner-event-top"><span className="planner-event-type">{exam?(type==='—'?'Examination':'Examination · '+type):type==='—'?'Session':type}</span><span className="planner-event-time">{start}–{end}</span></span>
+       <div className="planner-session-cell"><button type="button" aria-pressed={selecting?!!selectedIds?.has(e.id):undefined} className={`session planner-event planner-event-${toneFor(e,exam)}${e.status==='cancelled'?' cancelled':''}${selecting&&selectedIds?.has(e.id)?' studio-selected':''}`} draggable={canEdit&&!e.locked&&!selecting} onDragStart={ev=>ev.dataTransfer.setData('text/plain',e.id)} onClick={()=>onOpen(e)}>
+        <span className="planner-event-top">{selecting&&<span className="session-select-indicator" aria-label={e.locked?'Locked; cannot select':selectedIds?.has(e.id)?'Selected':'Not selected'}>{e.locked?<LockKeyhole size={15}/>:selectedIds?.has(e.id)?<CheckSquare size={16}/>:<Square size={16}/>}</span>}<span className="planner-event-type">{exam?(type==='—'?'Examination':'Examination · '+type):type==='—'?'Session':type}</span><span className="planner-event-time">{start}–{end}</span></span>
         <span className="planner-event-title">{e.title||subject}</span>
         {e.title&&e.title!==subject&&e.subjectId&&<span className="planner-event-subject">{subject}</span>}
         <span className="planner-event-meta"><span><Users size={14}/>{batches||'Unassigned batch'}</span><span><GraduationCap size={15}/>{teacherText(e)||'Unassigned teacher'}</span><span><MapPin size={14}/>{e.roomIds.length?names(m.rooms,e.roomIds):'Room unassigned'}</span></span>
         <span className="planner-event-foot"><span><Clock3 size={12}/>{displayDuration(mins(e))}</span><span className="planner-event-state">{e.locked&&<span><LockKeyhole size={12}/>Locked</span>}{e.status==='cancelled'?<span>Cancelled</span>:e.actualStatus?<span>{e.actualStatus.replaceAll('_',' ')}</span>:<span>{e.status==='confirmed_completed'?'Confirmed':version.state.replaceAll('_',' ')}</span>}</span><OpenIcon size={15}/></span>
-       </button>
+       </button>{arranging&&canEdit&&!e.locked&&onGesture&&<SessionGestureHandles entry={e} version={version} m={m} onPreview={onGesture} onEdit={()=>onOpen(e)}/>}</div>
       </li>
      })}</ol>:<div className="planner-period-empty"><span>No {title.toLowerCase()} sessions</span>{canEdit&&<button className="text-button" type="button" onClick={()=>onCreate(day,id==='morning'?'08:00':id==='afternoon'?'13:00':'17:00')} aria-label={'Add '+title.toLowerCase()+' session'}><Plus size={14}/> Add</button>}</div>}
     </section>)}

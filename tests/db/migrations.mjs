@@ -41,8 +41,7 @@ try{
    ok('simulated hosted default ACLs reproduce anonymous, truncate and function exposure before 015');
   }
   await db.exec(readFileSync(join(dir,f),'utf8'));ok('migration '+f);
- }
- if(hosted){
+ if(hosted&&f.startsWith('015_')){
   const version=Number(await val("select current_setting('server_version_num')"));
   const dangerous=['TRUNCATE','REFERENCES','TRIGGER',...(version>=170000?['MAINTAIN']:[])];
   const tablePrivileges=['SELECT','INSERT','UPDATE','DELETE',...dangerous];
@@ -73,6 +72,7 @@ try{
   assert.equal(await val("select n.nspname from pg_extension e join pg_namespace n on n.oid=e.extnamespace where e.extname='btree_gist'"),'extensions');
   assert.equal(await val("select oid::text from pg_constraint where conrelid='public.resource_reservations'::regclass and contype='x'"),previousExclusion);
   ok('btree_gist relocated to existing extensions schema and exclusion constraint OID unchanged');
+ }
  }
  await role(id.owner);
  id.org=await val('select cp_create_organization($1,$2)',['Fictional Academy','fictional-academy']);

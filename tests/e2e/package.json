@@ -7,7 +7,8 @@
     "test:mocked": "node --test auth-mocked.cjs",
     "test:staging-readonly": "node staging-readonly.cjs",
     "test:pages": "node --test pages-hosting.cjs",
-    "test:responsive": "node --test responsive-ui.cjs"
+    "test:responsive": "node --test responsive-ui.cjs",
+    "test:push": "node --test push-mocked.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

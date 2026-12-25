@@ -20,7 +20,7 @@
  try{
   var target=new URL(request,window.location.origin);
   var rel=target.pathname.indexOf(base)===0?target.pathname.slice(base.length):"";
-  if(target.origin!==window.location.origin || !/^schedule\/[^/]+\/[^/]+\/?$/.test(rel) || target.hash) return;
+  if(target.origin!==window.location.origin || !/^(?:schedule|board)\/[^/]+\/[^/]+\/?$/.test(rel) || target.hash) return;
   window.history.replaceState(window.history.state,"",target.pathname+target.search+window.location.hash);
  }catch(_){}
 }());

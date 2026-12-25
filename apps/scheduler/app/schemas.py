@@ -138,6 +138,9 @@ class Travel(Model):
     minutes:int=Field(ge=0,le=1440)
 class Request(Model):
     model_config=ConfigDict(extra='forbid')
+    draftId:Id|None=None
+    mode:Literal['fill','alternatives','repair']='fill'
+    alternativeCount:int=Field(default=3,ge=1,le=3)
     weekStart:str
     timezone:str='Asia/Kolkata'
     branches:list[Branch]=Field(max_length=100)

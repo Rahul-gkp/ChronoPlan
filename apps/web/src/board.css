@@ -1,0 +1,76 @@
+/* Teacher and public reception display extensions, scoped to these routes. */
+.teacher-portal-tabs {display:flex;gap:7px;margin:14px 0;flex-wrap:wrap}
+.teacher-portal-tabs button {min-height:43px;flex:1;justify-content:center;padding:8px 12px}
+.teacher-portal-tabs .teacher-tab-selected {background:var(--accent,#4f46e5);color:white}
+.teacher-summary {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.portal-scope .teacher-summary .portal-card {display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px;padding:13px;color:var(--ink,#172033);align-items:center}
+.teacher-summary svg {color:var(--accent,#4f46e5)}
+.teacher-summary span {font-size:.77rem;color:var(--muted,#64748b);font-weight:650;overflow-wrap:anywhere}
+.teacher-summary strong {font-size:1.6rem;font-family:var(--display-font,Georgia,serif);grid-column:1/-1}
+.teacher-summary small {font-size:.75rem;color:var(--muted,#64748b);grid-column:1/-1}
+.teacher-directory {margin:12px 0}
+.teacher-directory-head {display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.teacher-directory-head h2 {font-family:var(--display-font,Georgia,serif);margin:5px 0;font-size:1.55rem}
+.teacher-directory-head p {max-width:70ch;line-height:1.5;color:var(--muted,#64748b);font-size:.88rem}
+.teacher-directory-filter {display:flex;align-items:center;gap:7px;margin:14px 0;max-width:500px;color:var(--muted,#64748b)}
+.teacher-directory-filter input {width:100%;min-width:0}
+.teacher-directory-list {display:grid;gap:9px}
+.teacher-directory-item {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:13px;align-items:center;padding:13px;border:1px solid var(--line,#e2e8f0);border-radius:15px;overflow-wrap:anywhere}
+.teacher-directory-icon {display:grid;place-items:center;background:#e9edff;color:#4243b5;border-radius:13px;width:44px;height:44px}
+.teacher-directory-item div {display:grid;gap:4px;min-width:0}
+.teacher-directory-item small {font-size:.76rem;color:var(--muted,#64748b)}
+.teacher-directory-item a {font-size:.82rem;display:flex;align-items:center;gap:6px;font-weight:700;text-decoration:none;color:var(--accent,#4f46e5);min-height:44px}
+.teacher-directory-item a:focus-visible {outline:2px solid var(--accent,#4f46e5);outline-offset:4px}
+.board-links .board-link-form {display:flex;gap:14px;flex-wrap:wrap;margin-top:18px;align-items:flex-end}
+.board-links .board-link-form label {display:grid;gap:5px;min-width:0;flex:1}
+.board-links .board-link-form .sec-actions {align-items:center}
+.board-links .board-link-url {flex:1 0 100%;display:grid;gap:12px;min-width:0}
+.board-links .board-link-url input {max-width:100%;width:100%;min-width:0}
+.board-links .board-link-url a {display:inline-flex;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;min-height:44px;text-decoration:none;font-weight:700;color:var(--accent,#4f46e5)}
+.reception-board {--board-ink:#1b2740;--board-muted:#596b88;--board-surface:#fff;--board-line:#dbe5f1;box-sizing:border-box;min-height:100dvh;width:100%;max-width:100%;margin:0;padding:clamp(12px,2.3vw,36px);background:#eef3f9;color:var(--board-ink);overflow-wrap:anywhere}
+.reception-board:fullscreen {width:100%;height:100%;overflow:auto}
+.reception-hero {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;padding:clamp(20px,3vw,40px);background:linear-gradient(115deg,#253c72 0%,#45549b 55%,#6153ab 100%);color:#fff;border-radius:26px;box-shadow:0 20px 40px -30px #223b74}
+.reception-kicker {display:flex;gap:9px;align-items:center;color:#e7f1ff;font-size:.77rem;font-weight:800;letter-spacing:.12em}
+.reception-hero h1 {font-family:var(--display-font,Georgia,serif);font-size:clamp(2rem,4vw,3.7rem);color:white;line-height:1.06;margin:12px 0 8px}
+.reception-hero p {color:#edf3ff;font-size:clamp(.9rem,1.45vw,1.12rem);margin:0}
+.reception-clock {display:flex;flex-direction:column;gap:5px;align-items:flex-end;justify-content:center;font-variant-numeric:tabular-nums;text-align:right}
+.reception-clock strong {font-family:var(--display-font,Georgia,serif);font-size:clamp(1.7rem,3.8vw,3.5rem);line-height:1.08}
+.reception-clock span {font-size:clamp(.85rem,1.5vw,1.12rem)}
+.reception-clock small {color:#e0e6fc;font-size:.78rem}
+.reception-actions {grid-column:1/-1;display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.reception-actions button {min-height:40px;font-size:.84rem;background:#f6f8ff;color:#2a3963;border:1px solid #d5dfff}
+.reception-status {display:flex;gap:7px 20px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:13px 8px;color:var(--board-muted);font-size:.8rem}
+.reception-status>span {display:flex;align-items:center;gap:6px}
+.reception-pulse {width:10px;height:10px;background:#16a34a;border-radius:50%;box-shadow:0 0 0 4px #d9f6df}
+.reception-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;margin-top:8px}
+.reception-column {border-radius:20px;background:var(--board-surface);border:1px solid var(--board-line);box-shadow:0 16px 35px -34px #223b74;padding:clamp(12px,1.6vw,22px);min-width:0}
+.reception-column-head {display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.reception-column-head h2 {font-family:var(--display-font,Georgia,serif);font-size:clamp(1.3rem,2vw,1.8rem);margin:0 0 4px;line-height:1.2}
+.reception-column-head p {font-size:.82rem;color:var(--board-muted);margin:0}
+.reception-column-head b {display:grid;place-items:center;font-size:1.45rem;background:#eaf0ff;color:#384b96;border-radius:15px;min-width:46px;height:46px}
+.reception-class {display:grid;grid-template-columns:minmax(86px,.28fr) minmax(0,1fr);gap:13px;padding:13px 11px;margin-top:9px;background:#f1f7ff;border:1px solid #d0e3f9;border-left:5px solid #4d83d5;border-radius:13px}
+.reception-class.reception-exam {border-color:#e9d3aa;border-left-color:#b7791f;background:#fff8e9}
+.reception-class.reception-cancelled {border-color:#ecd1d4;border-left-color:#bd5362;background:#fff2f3}
+.reception-class-time {display:flex;flex-direction:column;gap:6px;white-space:nowrap}
+.reception-class-time strong {font-size:clamp(.85rem,1.35vw,1.15rem)}
+.reception-class-time span,.reception-class-main>small {font-size:.78rem;color:var(--board-muted)}
+.reception-class-title {display:flex;align-items:flex-start;gap:7px;justify-content:space-between;flex-wrap:wrap}
+.reception-class-title strong {font-size:clamp(1.05rem,1.65vw,1.4rem);line-height:1.2}
+.reception-class-title span {padding:4px 7px;border-radius:99px;background:#fff;color:#785113;font-size:.72rem;font-weight:750}
+.reception-cancelled .reception-class-title span {color:#9c4357}
+.reception-class dl {display:grid;gap:5px;margin:8px 0 0}
+.reception-class dl div {display:flex;gap:5px;align-items:center;flex-wrap:wrap;font-size:.82rem}
+.reception-class dl svg {color:#536a91}
+.reception-class dt {color:var(--board-muted);font-weight:650}
+.reception-class dd {margin:0;font-weight:650}
+.reception-empty,.reception-state {color:var(--board-muted);display:flex;align-items:center;gap:10px;text-align:center;padding:20px;background:#f4f7fb;border-radius:13px;justify-content:center}
+.reception-empty p {margin:0}
+.reception-state {flex-direction:column;min-height:300px;margin:20px 0;background:white}
+.reception-state h2 {color:var(--board-ink);margin:0}
+.reception-pagination {display:flex;align-items:center;justify-content:space-between;gap:7px;margin-top:12px;font-size:.75rem;color:var(--board-muted)}
+.reception-pagination button {font-size:.76rem;padding:8px}
+.reception-alerts {margin-top:16px}
+.reception-warning,.reception-footer {display:flex;align-items:center;gap:8px;padding:12px;color:var(--board-muted);font-size:.8rem;flex-wrap:wrap}
+@media(max-width:800px){.reception-columns{grid-template-columns:minmax(0,1fr)}.reception-hero{grid-template-columns:minmax(0,1fr) auto}.teacher-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.reception-hero{grid-template-columns:minmax(0,1fr);padding:19px;gap:12px}.reception-clock{align-items:flex-start;text-align:left}.reception-actions{justify-content:flex-start}.reception-class{gap:8px;grid-template-columns:minmax(80px,.35fr) minmax(0,1fr)}.reception-class dl div{font-size:.76rem}.teacher-directory-item{grid-template-columns:auto minmax(0,1fr)}.teacher-directory-item a{grid-column:2;min-height:40px}.teacher-directory-filter input{font-size:16px}.board-links .board-link-form label{flex:1 0 100%;width:100%}}
+@media print{.teacher-portal-tabs,.teacher-directory{display:none!important}}

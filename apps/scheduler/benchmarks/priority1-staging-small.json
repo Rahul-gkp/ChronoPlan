@@ -1,0 +1,61 @@
+{
+  "batches": 24,
+  "teachers": 16,
+  "rooms": 4,
+  "target": 96,
+  "scheduled": 96,
+  "unmet": 0,
+  "timeLimitSeconds": 10.0,
+  "wallSeconds": 10.035,
+  "status": "feasible",
+  "hardConflicts": 0,
+  "stats": {
+    "occurrences": 1728,
+    "teacherChoices": 1728,
+    "roomChoices": 3456,
+    "roomPools": 4,
+    "incumbentSessions": 96,
+    "solverWallSeconds": 9.528,
+    "branches": 94807,
+    "conflicts": 172,
+    "solverStatus": "feasible",
+    "solutionSource": "cp_sat"
+  },
+  "quality": {
+    "score": 92.3,
+    "components": {
+      "coverage": 100.0,
+      "balance": 84.0,
+      "distribution": 100,
+      "idle": 61.9,
+      "travel": 100.0,
+      "classroom": 61.9,
+      "preferred": 100,
+      "stability": 100
+    },
+    "applicable": {
+      "coverage": true,
+      "balance": true,
+      "distribution": true,
+      "idle": true,
+      "travel": true,
+      "classroom": true,
+      "preferred": false,
+      "stability": false
+    },
+    "weights": {
+      "coverage": 45,
+      "balance": 10,
+      "distribution": 10,
+      "idle": 8,
+      "travel": 7,
+      "classroom": 5,
+      "preferred": 10,
+      "stability": 5
+    },
+    "fulfilled": 96,
+    "required": 96,
+    "teacherIdleMinutes": 4720.0,
+    "teacherTravelMinutes": 0.0
+  }
+}

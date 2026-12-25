@@ -1,8 +1,10 @@
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ComponentType} from 'react';
 import type {Session as AuthSession} from '@supabase/supabase-js';
-import {Activity,ArrowRight,BarChart3,Bell,Building2,CalendarDays,CalendarRange,ChevronDown,ChevronRight,Command,Database,FileUp,LayoutDashboard,LogOut,Menu,Moon,PanelLeftClose,PanelLeftOpen,Search,Settings2,ShieldCheck,Sun,X} from 'lucide-react';
+import {Activity,ArrowRight,BarChart3,Bell,Building2,CalendarDays,CalendarRange,ChevronDown,ChevronRight,Command,Database,FileUp,LayoutDashboard,LogOut,Menu,Monitor,Moon,PanelLeftClose,PanelLeftOpen,Search,Settings2,ShieldCheck,Sun,X} from 'lucide-react';
 import {db,configured,orgs,master,versions,rpc,type Org,type Master} from './api';
-import {relativeToApp} from './runtimePaths';
+import {APP_BASE_PATH} from './runtimePaths';
+import {matchPublicRoute} from './publicRoutes';
+import {detachPushOnSignOut} from './pushClient';
 import type {ScheduleVersion} from '../../../packages/shared-types';
 import {AuthScreen,Brand,OfflineScreen,SetupRequired} from './Auth';
 import Dashboard from './Dashboard';
@@ -13,12 +15,14 @@ const ImportCenter=lazy(()=>import('./ImportCenter'));
 const StudioReports=lazy(()=>import('./StudioReports'));
 const StudioOperations=lazy(()=>import('./StudioOperations'));
 const PublicSchedule=lazy(()=>import('./PublicSchedule'));
+const ReceptionBoard=lazy(()=>import('./ReceptionBoard'));
+const BoardLinks=lazy(()=>import('./BoardLinks'));
 const TeacherSchedule=lazy(()=>import('./TeacherSchedule'));
 const Notifications=lazy(()=>import('./Notifications'));
 const AdminMembers=lazy(()=>import('./AdminMembers'));
 const CalendarEvents=lazy(()=>import('./CalendarEvents'));
 type Nav={key:string;label:string;icon:ComponentType<{size?:number}>;section:string};
-const mainNav:Nav[]=[{key:'dashboard',label:'Overview',icon:LayoutDashboard,section:'Workspace'},{key:'studio',label:'Timetable Studio',icon:CalendarRange,section:'Scheduling'},{key:'operations',label:'Academic operations',icon:Activity,section:'Scheduling'},{key:'calendar',label:'Academic calendar',icon:CalendarDays,section:'Scheduling'},{key:'master',label:'Master data',icon:Database,section:'Management'},{key:'imports',label:'Import centre',icon:FileUp,section:'Management'},{key:'reports',label:'Reports',icon:BarChart3,section:'Management'},{key:'notifications',label:'Notifications',icon:Bell,section:'Administration'},{key:'settings',label:'Settings',icon:Settings2,section:'Administration'},{key:'members',label:'Members & roles',icon:ShieldCheck,section:'Administration'}];
+const mainNav:Nav[]=[{key:'dashboard',label:'Overview',icon:LayoutDashboard,section:'Workspace'},{key:'studio',label:'Timetable Studio',icon:CalendarRange,section:'Scheduling'},{key:'operations',label:'Academic operations',icon:Activity,section:'Scheduling'},{key:'calendar',label:'Academic calendar',icon:CalendarDays,section:'Scheduling'},{key:'master',label:'Master data',icon:Database,section:'Management'},{key:'imports',label:'Import centre',icon:FileUp,section:'Management'},{key:'reports',label:'Reports',icon:BarChart3,section:'Management'},{key:'board',label:'Reception board',icon:Monitor,section:'Administration'},{key:'notifications',label:'Notifications',icon:Bell,section:'Administration'},{key:'settings',label:'Settings',icon:Settings2,section:'Administration'},{key:'members',label:'Members & roles',icon:ShieldCheck,section:'Administration'}];
 const teacherNav:Nav[]=[{key:'teacher',label:'My timetable',icon:CalendarDays,section:'My workspace'},{key:'notifications',label:'Notifications',icon:Bell,section:'My workspace'}];
 const restrictedNav:Nav[]=[{key:'access',label:'Workspace access',icon:ShieldCheck,section:'My workspace'},{key:'notifications',label:'Notifications',icon:Bell,section:'My workspace'}];
 function getHash(){return location.hash.replace(/^#\/?/,'').split(/[?&]/)[0]||'dashboard'}
@@ -29,14 +33,20 @@ function CreateOrganisation({create,cancel,report}:{create:(name:string,slug:str
  return <div className="org-onboarding card"><Brand/><span className="eyebrow">STEP 1 · INDEPENDENT SETUP</span><h1>Create an organisation</h1><p>Choose a unique workspace for your institute. No demo teachers, batches or timetables are added.</p><form className="auth-form" onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{if(!name.trim())throw Error('Enter the organisation name.');await create(name.trim(),slug);}catch(e){const s=e instanceof Error?e.message:String(e);setError(s);report(s)}finally{setBusy(false)}}}><label>Organisation name<input required value={name} maxLength={120} placeholder="Your institute name" onChange={e=>{setName(e.target.value);if(!edited)setSlug(slugify(e.target.value))}}/></label><label>Workspace code<input required minLength={2} maxLength={63} pattern="[a-z0-9][a-z0-9-]{1,62}" value={slug} placeholder="your-institute" onChange={e=>{setEdited(true);setSlug(slugify(e.target.value))}}/><small>Lowercase letters, numbers and hyphens. Used in public timetable links.</small></label>{error&&<p className="message error" role="alert">{error}</p>}<button disabled={busy}>{busy?'Creating workspace…':'Create organisation'}<ArrowRight size={18}/></button>{cancel&&<button type="button" className="secondary" onClick={cancel}>Cancel</button>}</form></div>
 }
 export default function App(){
- const publicMatch=relativeToApp(location.pathname)?.match(/^\/schedule\/([^/]+)\/([^/]+)\/?$/);
- if(publicMatch){if(!configured)return <SetupRequired/>;let slug:string,token:string;try{slug=decodeURIComponent(publicMatch[1]);token=decodeURIComponent(publicMatch[2])}catch{return <div className="centered-card card"><h1>Invalid timetable link</h1></div>};return <Suspense fallback={<Loader label="Loading public timetable…"/>}><PublicSchedule slug={slug} token={token} week={new URLSearchParams(location.search).get('week')||undefined}/></Suspense>}
+ const publicRoute=matchPublicRoute(APP_BASE_PATH,location.pathname);
+ if(publicRoute){
+  if(!configured)return <SetupRequired/>;
+  if(publicRoute.kind==='invalid')return <div className="centered-card card"><h1>Invalid public link</h1></div>;
+  if(publicRoute.kind==='board')return <Suspense fallback={<Loader label="Loading reception board…"/>}><ReceptionBoard slug={publicRoute.slug} token={publicRoute.token}/></Suspense>;
+  return <Suspense fallback={<Loader label="Loading public timetable…"/>}><PublicSchedule slug={publicRoute.slug} token={publicRoute.token} week={new URLSearchParams(location.search).get('week')||undefined}/></Suspense>;
+ }
  return configured?<AuthenticatedApp/>:<SetupRequired/>
 }
 function AuthenticatedApp(){
  const [session,setSession]=useState<AuthSession|null>(null),[authLoaded,setAuthLoaded]=useState(false),[recovery,setRecovery]=useState(false),[route,setRoute]=useState(getHash),[online,setOnline]=useState(navigator.onLine),[theme,setTheme]=useState(localStorage.getItem('cp-theme')==='dark'?'dark':'light');
  const [toast,setToast]=useState(''),[orgList,setOrgList]=useState<Org[]>([]),[orgId,setOrgId]=useState(''),[orgLoaded,setOrgLoaded]=useState(false),[orgError,setOrgError]=useState(''),[createOpen,setCreateOpen]=useState(false);
  const [roleInfo,setRoleInfo]=useState<{key:string;role:string|null}|null>(null),[snapshot,setSnapshot]=useState<{key:string;data:Master;versions:ScheduleVersion[]}|null>(null),[loadError,setLoadError]=useState(''),[collapsed,setCollapsed]=useState(true),[drawer,setDrawer]=useState(false),[palette,setPalette]=useState(false),[query,setQuery]=useState('');
+ const [signingOut,setSigningOut]=useState(false),signingOutRef=useRef(false);
  const scopeKey=session&&orgId?session.user.id+':'+orgId:'';
  const role=roleInfo?.key===scopeKey?roleInfo.role:null;
  const roleResolved=roleInfo?.key===scopeKey;
@@ -56,15 +66,16 @@ function AuthenticatedApp(){
  useEffect(()=>{setSnapshot(null);if(scopeKey)void loadRole()},[scopeKey,loadRole]);
  const refresh=useCallback(async()=>{if(!scopeKey||!editor||!online)throw Error('Live editor access required');const key=scopeKey,n=++seq.current;try{const [data,vs]=await Promise.all([master(orgId),versions(orgId)]);if(scopeRef.current===key&&n===seq.current){setSnapshot({key,data,versions:vs});setLoadError('')}}catch(e){if(scopeRef.current===key&&n===seq.current)setLoadError(String(e));throw e}},[scopeKey,orgId,editor,online]);
  useEffect(()=>{if(editor)void refresh().catch(()=>{})},[editor,refresh]);
- const nav=editor?mainNav.filter(n=>(n.key!=='members'||role==='owner')&&(!['master','settings'].includes(n.key)||manager||n.key==='imports')):role==='teacher'?teacherNav:restrictedNav;
+ const nav=editor?mainNav.filter(n=>(n.key!=='members'||role==='owner')&&(!['master','settings','board'].includes(n.key)||manager||n.key==='imports')):role==='teacher'?teacherNav:restrictedNav;
  const active=nav.some(n=>n.key===route)?route:nav[0].key;
  function go(route:string){setRoute(route);location.hash=route;setDrawer(false);setPalette(false);setQuery('')}
  useEffect(()=>{const fn=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setPalette(p=>!p)}if(e.key==='Escape'){setPalette(false);setDrawer(false)}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn)},[]);
- async function signOut(){if(!db)return;const {error}=await db.auth.signOut();if(error)report(error.message)}
+ async function signOut(){if(!db||signingOutRef.current)return;signingOutRef.current=true;setSigningOut(true);try{const warning=await detachPushOnSignOut();const {error}=await db.auth.signOut();if(error)report(error.message);else if(warning)report(warning)}catch(e){report(String(e))}finally{signingOutRef.current=false;setSigningOut(false)}}
  async function copyAccount(){if(!session)return;try{await navigator.clipboard.writeText(session.user.id);report('Account ID copied')}catch{report('Account ID: '+session.user.id)}}
  async function create(name:string,slug:string){const id=await rpc<string>('cp_create_organization',{n:name,s:slug});await loadOrgs();setOrgId(id);setCreateOpen(false);go('dashboard')}
  const themeButton=<button className="icon secondary theme-button" onClick={()=>setTheme(theme==='dark'?'light':'dark')} aria-label={theme==='dark'?'Use light mode':'Use dark mode'}>{theme==='dark'?<Sun size={19}/>:<Moon size={19}/>}</button>;
  const toastView=toast&&<div className="toast" role="status"><span>{toast}</span><button className="icon secondary" aria-label="Dismiss notification" onClick={()=>setToast('')}><X size={18}/></button></div>;
+ if(signingOut)return <Loader label="Signing out and disconnecting reminders…"/>;
  if(!online)return <><OfflineScreen retry={()=>{if(navigator.onLine){setOnline(true);void loadOrgs()}else report('Your device is still offline.')}}/>{toastView}</>;
  if(!authLoaded)return <Loader/>;
  if(!session||recovery)return <><AuthScreen recovery={recovery} onRecoveryDone={()=>{setRecovery(false);history.replaceState(null,'',location.pathname);report('Password updated')}}/>{toastView}</>;
@@ -87,6 +98,7 @@ function AuthenticatedApp(){
   if(active==='master'&&manager)return <MasterView o={orgId} data={snap.data} refresh={refresh} report={report}/>;
   if(active==='imports')return <ImportCenter o={orgId} data={snap.data} versions={snap.versions} refresh={refresh} report={report} role={role??undefined}/>;
   if(active==='reports')return <StudioReports m={snap.data} versions={snap.versions}/>;
+  if(active==='board'&&manager)return <BoardLinks o={orgId} m={snap.data} slug={org.slug} refresh={refresh} report={report} role={role!}/>;
   if(active==='settings'&&manager)return <Settings o={orgId} org={org} data={snap.data} refresh={refresh} report={report} role={role!}/>;
   if(active==='members'&&role==='owner')return <AdminMembers o={orgId} report={report}/>;
   return <Dashboard data={snap.data} versions={snap.versions} go={go} manager={manager}/>;

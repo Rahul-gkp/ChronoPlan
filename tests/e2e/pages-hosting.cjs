@@ -8,10 +8,10 @@ const http=require('node:http');
 const {chromium}=require('playwright');
 const base='/ChronoPlan/';
 const fixtureOrigin='https://chronoplan-fixture.invalid';
-const slug='fixture-academy',token='a'.repeat(64),week='2027-01-04';
+const slug='fixture-academy',token='a'.repeat(64),boardToken='b'.repeat(64),week='2027-01-04';
 const dist=path.resolve(process.env.CHRONOPLAN_PAGES_DIST||path.join(__dirname,'../../apps/web/dist'));
 const contentTypes={'.html':'text/html; charset=utf-8','.js':'application/javascript','.mjs':'application/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png'};
-test('nested Pages build: 404 restoration, public schedule, scoped assets/worker and auth redirects',async()=>{
+test('nested Pages build: 404 restoration, public schedule/board, scoped assets/worker and auth redirects',async()=>{
  let server,browser;
  try{
   const entries=[];
@@ -29,11 +29,11 @@ test('nested Pages build: 404 restoration, public schedule, scoped assets/worker
   });
   await new Promise((resolve,reject)=>server.listen(0,'127.0.0.1',resolve).once('error',reject));
   const origin='http://127.0.0.1:'+server.address().port;
-  const root=origin+base,expected=root+'schedule/'+slug+'/'+token+'?week='+week;
+  const root=origin+base,expected=root+'schedule/'+slug+'/'+token+'?week='+week,boardExpected=root+'board/'+slug+'/'+boardToken;
   const CORS={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,x-supabase-api-version'};
   browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
   const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'allow'});
-  let scheduleCalls=0;const errors=[],blocked=[],recover=[];
+  let scheduleCalls=0,boardCalls=0;const errors=[],blocked=[],recover=[];
   await ctx.route('**/*',async route=>{
    const req=route.request(),u=new URL(req.url());
    if(u.origin===origin)return route.continue();
@@ -43,6 +43,10 @@ test('nested Pages build: 404 restoration, public schedule, scoped assets/worker
    if(u.pathname==='/rest/v1/rpc/cp_public_schedule'){
     assert.deepEqual(req.postDataJSON(),{slug,token,w:week});scheduleCalls++;
     return json({organization:'Fictional Academy',batch:'Example Batch',branch:'Example Campus',version:'v-fixture',weekStart:week,publishedAt:'2027-01-03T12:00:00Z',entries:[{id:'fixture-entry',title:'Example lesson',start:'2027-01-04T08:00:00+05:30',end:'2027-01-04T09:00:00+05:30',teacherNames:['Fictional Teacher'],subject:'Example Subject',roomNames:[],batchNames:['Example Batch'],branch:'Example Campus',status:'scheduled',type:'Regular lecture'}]});
+   }
+   if(u.pathname==='/rest/v1/rpc/cp_public_board'){
+    assert.deepEqual(req.postDataJSON(),{slug,token:boardToken});boardCalls++;
+    return json({organization:'Fictional Academy',branch:'Example Campus',timezone:'Asia/Kolkata',weekStart:week,publishedAt:'2027-01-03T12:00:00Z',now:'2027-01-04T03:00:00Z',entries:[{id:'fixture-entry',title:'Example board lesson',start:'2027-01-04T08:00:00+05:30',end:'2027-01-04T09:00:00+05:30',teacherNames:['Fictional Teacher'],subject:'Example Subject',roomNames:[],batchNames:['Example Batch'],branch:'Example Campus',status:'scheduled',type:'Regular lecture'}]});
    }
    if(u.pathname==='/auth/v1/recover'){
     recover.push(u.searchParams.get('redirect_to'));
@@ -77,7 +81,13 @@ test('nested Pages build: 404 restoration, public schedule, scoped assets/worker
   await page.getByText('Example Subject',{exact:false}).first().waitFor();
   assert.equal(page.url(),expected);
   assert.ok(scheduleCalls>=1);
-  assert.ok(statuses.some(([p,s])=>p===new URL(expected).pathname&&s===404),'custom 404 actually exercised');
+  assert.ok(statuses.some(([p,s])=>p===new URL(expected).pathname&&s===404),'schedule custom 404 actually exercised');
+  try{await page.goto(boardExpected,{waitUntil:'domcontentloaded'})}catch(err){if(!String(err).includes('ERR_ABORTED'))throw err}
+  await page.getByRole('heading',{name:'Fictional Academy'}).waitFor({timeout:20000});
+  await page.getByRole('heading',{name:'Scheduled now'}).waitFor({timeout:20000});
+  await page.getByText('Example Subject',{exact:true}).first().waitFor();
+  assert.equal(page.url(),boardExpected);assert.ok(boardCalls>=1);
+  assert.ok(statuses.some(([p,s])=>p===new URL(boardExpected).pathname&&s===404),'board custom 404 actually exercised');
   assert.ok(entries.some(p=>p.startsWith(base+'assets/')),'nested assets requested');
   assert.ok(!entries.some(p=>p.startsWith('/assets/')),'no root assets requested');
   assert.deepEqual(blocked,[]);assert.deepEqual(errors,[]);

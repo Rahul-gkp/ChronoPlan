@@ -124,8 +124,11 @@ function createStageFixture(){
    if(path==='/rest/v1/rpc/cp_save_entry'){
     versionCheck(b);assert.equal(version.state,'draft');validateEntry(b.e);entries.push(b.e);version.revision++;return json(version.revision);
    }
+   if(path==='/rest/v1/rpc/cp_draft_history_state'){assert.equal(kind,'owner');assert.equal(b.o,orgId);assert.equal(b.v,ids.version);return json({canUndo:entries.length>0,canRedo:false})}
    if(path==='/functions/v1/scheduler-proxy'){
-    assert.equal(b.organizationId,orgId);assert.equal(b.action,'generate');assert.equal(b.payload.revision,version.revision);assert.equal(b.payload.weekStart,week);assert.equal(b.payload.existing.length,1);assert.deepEqual(b.payload.existing[0].teacherIds,[ids.teacher]);assert.equal(b.payload.timezone,'Asia/Kolkata');
+    assert.equal(b.organizationId,orgId);
+    if(b.action==='list'){assert.equal(kind,'owner');assert.equal(b.payload.draftId,ids.version);return json([])}
+    assert.equal(b.action,'generate');assert.equal(b.payload.draftId,ids.version);assert.equal(b.payload.revision,version.revision);assert.equal(b.payload.weekStart,week);assert.equal(b.payload.existing.length,1);assert.deepEqual(b.payload.existing[0].teacherIds,[ids.teacher]);assert.equal(b.payload.timezone,'Asia/Kolkata');
     // The transport is mocked: this verifies the browser DTO and apply guard, not solver execution.
     generated={...entries[0],id:ids.generated,title:'Generated Physics',start:'2026-12-22T02:30:00Z',end:'2026-12-22T03:50:00Z'};
     return json({id:ids.job,status:'optimal',progress:100,result:{status:'optimal',entries:[...entries,generated],conflicts:[],unmet:[],elapsedSeconds:0.01,revision:version.revision}});

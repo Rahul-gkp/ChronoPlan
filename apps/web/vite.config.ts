@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import {normalizeBasePath} from './src/deploymentPaths';
 
 /** GitHub Pages serves a custom 404 for unknown routes. Preserve the intended
- * public schedule path/query and keep fragments (including auth tokens) out of
+ * public schedule or reception board path/query and keep fragments (including auth tokens) out of
  * the redirect query. The index bootstrap validates/restores the route. */
 function githubPagesFallback(base:string):Plugin{
  return {name:'chronoplan-github-pages-fallback',apply:'build',generateBundle(){
@@ -12,7 +12,7 @@ function githubPagesFallback(base:string):Plugin{
  var base=${JSON.stringify(base)};
  var path=window.location.pathname;
  var relative=path.indexOf(base)===0?path.slice(base.length):"";
- if (/^schedule\\/[^/]+\\/[^/]+\\/?$/.test(relative)){
+ if (/^(?:schedule|board)\\/[^/]+\\/[^/]+\\/?$/.test(relative)){
   window.location.replace(base+"?__cp_path="+encodeURIComponent(path+window.location.search)+window.location.hash);
  }
 }());
