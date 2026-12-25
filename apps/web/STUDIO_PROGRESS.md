@@ -1,0 +1,28 @@
+# Studio, operations, reports and timetable portals
+
+## Implemented
+- Weekly batch matrix dynamically derived from entries; contiguous combined batches share one visual cell. Branch/resource filters, weekly timeline, teacher, room and examination views; teacher codes/names; density; full-screen table; sticky headers and time column.
+- Add/edit, duplicate unsaved entry, native desktop drag-and-drop to a new day/time (opens review; never commits silently), flexible durations, multi-resource sessions and examination blocks. Existing immutable versions are read-only; lock/unlock dedicated RPC. Stale revision captured in editor, solver result bound to version as well as revision.
+- Real review/approval/reopen/publish/clone calls via database migrations; validation RPC lists conflicts with session-review action.
+- Asynchronous scheduler progress/cancel, correct unmet requirement and quality display.
+- Editable Excel workbook with branch sheets, print-to-PDF (A4/A3, portrait/landscape; large matrix split into manageable batch column groups).
+- Deterministic substitute screening, server validation of proposed complete draft, explicit application to same revision. Manager teacher leave approval, examination listing and affected leave sessions. Examination types must be configured as resource-blocking.
+- Workload, batch requirement and room utilisation reports, CSV exports. Latest actual status is separated from scheduled status; completion is session-level, not individual teacher attendance. Room utilisation denominator uses configured branch hours, not room maintenance availability.
+- Public timetable from safe published snapshot RPC, refresh every 30 seconds, share, print and clearly stale offline copy in IndexedDB (public sanitized snapshot only). Online inactive response deletes cached copy.
+- Authenticated teacher portal from owner-linked teacher RPC, personal published timetable, scheduled-now/next, report status separate from published timetable, leave request/history, personal print excluding leave details. Teacher leave reason and notes never enter public snapshot.
+
+## Tests
+- Strict isolated typecheck of Studio / teacher / public / operations / reports and utility tests passes.
+- Vitest studioUtils: seven tests passed (IST conversion, 80-minute move, Monday timezone, boundary overlap, combined workload, actual-status distinction, merged room intervals, substitution screening; some tests cover multiple assertions).
+- Full integration requires Supabase + deployed scheduler credentials. Root/other agents own integration migration checks and full build. No production database or browser account used.
+
+## Unfinished / limitations
+- Native HTML drag-and-drop desktop, not dnd-kit or touch drag/resizing; mobile can use edit form. No bulk grid editing, persisted undo/redo, keyboard grid navigation, day lock, virtualized cells, or advanced customisable PDF export.
+- Whole-organisation week publication only per DB contract; no partial scope, schedule future publication or side-by-side version comparison.
+- Substitution candidates screened and validated before applying in current draft; no dedicated persistent substitution requests/approval/history or automatic replacements into published versions. Teacher leave manager explicitly reviews and creates new draft revision if needed; no silent cancellation.
+- Examination category listing reuses resource-blocking sessions; not separate exam entity/invigilator workflow.
+- Reports current selected version, not multi-month historical rollups; no formal teacher workload attendance assertion.
+- Public links use random token (not PIN), no custom-domain/public logo support in these components. Public offline cache may be stale until online; explicit warning. Teacher offline snapshot deliberately not stored to avoid leaking prior user's private timetable on shared browser.
+- Three additional SSR component checks passed (empty state, combined cell/80-minute interval, under-review approval action). Total Studio-related tests: 10 passing.
+- Full project production build also passed once (1650 modules, 21.91s Vite; ExcelJS/PDF chunks above 500KB; no build errors). Final root build should be rerun after final integration changes.
+- Normalized Excel export uses importable codes and explicit Date / Start / End / Branch / Batches / Subject / Teachers / Rooms / Session type / Title / Scheduled status columns, with Actual status and Teacher names display columns; first worksheet canonical.

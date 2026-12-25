@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#4F46E5">
+<meta name="description" content="ChronoPlan independent academic timetable management">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>ChronoPlan | Timetable Management</title>
+<!-- Restore a GitHub Pages deep-route fallback before Supabase/Auth initializes.
+     Never include a fragment in the query on the fallback redirect. -->
+<script>
+(function(){
+ var base="%BASE_URL%";
+ var request=new URLSearchParams(window.location.search).get("__cp_path");
+ if (!request || request.charAt(0)!=="/" || request.indexOf("//")===0) return;
+ try{
+  var target=new URL(request,window.location.origin);
+  var rel=target.pathname.indexOf(base)===0?target.pathname.slice(base.length):"";
+  if(target.origin!==window.location.origin || !/^schedule\/[^/]+\/[^/]+\/?$/.test(rel) || target.hash) return;
+  window.history.replaceState(window.history.state,"",target.pathname+target.search+window.location.hash);
+ }catch(_){}
+}());
+</script>
+</head>
+<body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+</html>

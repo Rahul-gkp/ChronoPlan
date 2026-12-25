@@ -1,0 +1,28 @@
+name: Build frontend artifact (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Verify environment
+        run: test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_ANON_KEY"
+      - run: npm --prefix apps/web ci
+      - run: npm --prefix apps/web run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chronoplan-pages
+          path: apps/web/dist
+          if-no-files-found: error

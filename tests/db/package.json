@@ -1,0 +1,1 @@
+{"name":"chronoplan-db-fixture","version":"1.0.0","private":true,"type":"module","scripts":{"test":"node migrations.mjs","staging-fixture":"node staging-fixture.mjs"},"devDependencies":{"@electric-sql/pglite":"0.3.16"}}

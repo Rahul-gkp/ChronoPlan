@@ -1,0 +1,74 @@
+name: ChronoPlan verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scheduler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            apps/scheduler/requirements.txt
+            tests/integration/requirements.txt
+      - run: python -m pip install -r apps/scheduler/requirements.txt -r tests/integration/requirements.txt
+      - run: python -m pytest -q
+        working-directory: apps/scheduler
+      - run: python -m pytest -q tests/integration
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test
+      - name: Install browser test dependencies
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+        working-directory: tests/e2e
+      - name: Verify rendered production entry
+        run: |
+          npm --prefix apps/web run preview -- --host 127.0.0.1 --port 4173 >/tmp/chronoplan-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          npm --prefix tests/e2e test
+        working-directory: .
+      - name: Verify mocked browser workspace and staged workflow
+        run: |
+          VITE_SUPABASE_URL=https://chronoplan-fixture.invalid VITE_SUPABASE_ANON_KEY=fictional-public-test-key npm --prefix apps/web run dev -- --host 127.0.0.1 --port 4174 --strictPort >/tmp/chronoplan-mocked.log 2>&1 &
+          MOCK_PID=$!
+          trap 'kill "$MOCK_PID" || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
+          npm --prefix tests/e2e run test:mocked
+        working-directory: .

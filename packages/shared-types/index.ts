@@ -1,0 +1,22 @@
+/** Cross-app data contract. IDs are UUIDs in production. All instants are ISO 8601 with explicit offset. */
+export type Id = string;
+export type Weekday = 1|2|3|4|5|6|7;
+export type Interval = {start:string;end:string};
+export type Branch = {id:Id;name:string;code:string;active:boolean;open:string;close:string};
+export type Subject = {id:Id;name:string;code:string;active:boolean};
+export type Course = {id:Id;name:string;code:string;active:boolean};
+export type Teacher = {id:Id;name:string;code:string;active:boolean;subjectIds:Id[];batchIds:Id[];branchIds:Id[];weeklyOffs:Weekday[];maxDailyLectures:number;maxWeeklyLectures:number;maxDailyMinutes:number;maxConsecutive:number;minBreakMinutes:number;substituteEligible:boolean;aliases:string[];email?:string;mobile?:string};
+export type Batch = {id:Id;name:string;code:string;active:boolean;branchId:Id;courseId:Id|null;strength:number;subjectIds:Id[];operatingDays:Weekday[];maxDailyClasses:number};
+export type Room = {id:Id;name:string;code:string;active:boolean;branchId:Id;capacity:number;equipment:string[]};
+export type Slot = {id:Id;branchId:Id;label:string;startTime:string;endTime:string;days:Weekday[]};
+export type Availability = Interval & {id:Id;teacherId:Id;branchId?:Id;state:'available'|'unavailable'|'preferred'|'reserved'|'approved_leave'};
+export type Requirement = {id:Id;batchIds:Id[];subjectId:Id;branchId:Id;count:number;durationMinutes:number;eligibleTeacherIds?:Id[];priority:number};
+export type SessionType = {id:Id;name:string;code:string;color:string;teacherRequired:boolean;roomRequired:boolean;batchRequired:boolean;blocksResources:boolean;countsWorkload:boolean;studentVisible:boolean};
+export type Session = Interval & {id:Id;branchId:Id;subjectId:Id|null;batchIds:Id[];teacherIds:Id[];roomIds:Id[];typeId:Id;title:string;locked:boolean;status:'scheduled'|'confirmed_completed'|'cancelled';requirementId?:Id;actualStatus?:'confirmed_completed'|'reported_cancelled'|'timing_change_requested'};
+export type ScheduleState = 'draft'|'generating'|'under_review'|'approved'|'published'|'revised'|'archived';
+export type ScheduleVersion = {id:Id;weekStart:string;state:ScheduleState;revision:number;entries:Session[]};
+export type Travel = {fromBranchId:Id;toBranchId:Id;minutes:number};
+export type Conflict = {code:string;severity:'critical'|'warning'|'information';message:string;sessionIds:Id[]};
+export type AcademicEvent = Interval & {id:Id;title:string;category?:string;branchId?:Id|null;teacherIds?:Id[];batchIds?:Id[];roomIds?:Id[];blocksScheduling:boolean};
+export type GenerationRequest = {blockedEvents?:AcademicEvent[];weekStart:string;timezone:string;branches:Branch[];teachers:Teacher[];batches:Batch[];rooms:Room[];slots:Slot[];subjects:Subject[];sessionTypes:SessionType[];availability:Availability[];requirements:Requirement[];existing:Session[];travel:Travel[];roomsRequired:boolean;timeLimitSeconds:number;revision:number};
+export type GenerationResult = {status:'optimal'|'feasible'|'infeasible'|'timeout'|'cancelled'|'error';entries:Session[];conflicts:Conflict[];unmet:{requirementId:Id;count:number;reason:string}[];elapsedSeconds:number;revision:number};

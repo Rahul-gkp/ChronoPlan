@@ -1,0 +1,4 @@
+# Shared implementation contract (draft)
+`packages/shared-types/index.ts` defines the principal UI/solver interchange types. Internal database tables should use normalised snake_case columns. API boundary maps to camelCase, IDs are UUIDs, date times explicitly zoned, default zone Asia/Kolkata. Dates and weekday numbers use ISO conventions. No inference of eligibility. Required rooms and other constraints depend on explicit configuration. Every write must validate on the server; snapshot revisions are compared before applying generation. Never use the draft contract alone as proof of a complete implementation.
+
+Separate scheduler and web processes; service auth must be server-to-server. Run CP-SAT only on eligible resources, then revalidate against current master data and schedule revision. A published snapshot is immutable and a partial publication scope may not conflict with another already-published scope.

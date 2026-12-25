@@ -1,0 +1,22 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+playwright-report/
+test-results/
+
+# Never commit private configuration, caches or key material.
+.env.staging.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+.npm/
+.cache/
+.coverage

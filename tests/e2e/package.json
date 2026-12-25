@@ -1,0 +1,14 @@
+{
+  "name": "chronoplan-browser-tests",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test smoke.cjs",
+    "test:mocked": "node --test auth-mocked.cjs",
+    "test:staging-readonly": "node staging-readonly.cjs",
+    "test:pages": "node --test pages-hosting.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

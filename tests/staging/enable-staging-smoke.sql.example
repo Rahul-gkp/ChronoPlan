@@ -1,0 +1,38 @@
+-- MANUAL, ONE-TIME, DISPOSABLE CHRONOPLAN STAGING PROJECT ONLY.
+-- This file is deliberately NOT an application migration. Never install it in production
+-- or an existing academic system. Replace all three placeholders only after confirming
+-- that the SQL Editor belongs to the intended isolated project and both Auth accounts
+-- are the dedicated fictional smoke accounts.
+begin;
+create schema chronoplan_smoke_guard;
+revoke all on schema chronoplan_smoke_guard from public,anon,authenticated;
+create table chronoplan_smoke_guard.allowed(
+ project_ref text not null check(project_ref ~ '^[a-z0-9]{20}$'),
+ user_id uuid not null references auth.users(id) on delete cascade,
+ primary key(project_ref,user_id)
+);
+revoke all on chronoplan_smoke_guard.allowed from public,anon,authenticated;
+do $$
+declare
+ ref text := 'REPLACE_WITH_STAGING_PROJECT_REF';
+ a uuid := 'REPLACE_WITH_TEST_ACCOUNT_A_UUID';
+ b uuid := 'REPLACE_WITH_TEST_ACCOUNT_B_UUID';
+begin
+ if a=b then raise exception 'Two distinct fictional test accounts required';end if;
+ if not exists(select 1 from auth.users where id=a and lower(email) ~ '^chronoplan-smoke-a([+._-][a-z0-9._+-]+)?@')
+ or not exists(select 1 from auth.users where id=b and lower(email) ~ '^chronoplan-smoke-b([+._-][a-z0-9._+-]+)?@')
+ then raise exception 'Both Auth UUIDs must identify the dedicated fictional smoke logins';end if;
+ insert into chronoplan_smoke_guard.allowed values(ref,a),(ref,b);
+end$$;
+create function public.cp_staging_smoke_allowed(p_ref text) returns boolean
+language sql stable security definer set search_path=pg_catalog,pg_temp as $$
+ select exists(select 1 from chronoplan_smoke_guard.allowed where project_ref=p_ref and user_id=auth.uid())
+$$;
+revoke all on function public.cp_staging_smoke_allowed(text) from public,anon,authenticated;
+grant execute on function public.cp_staging_smoke_allowed(text) to authenticated;
+commit;
+-- Optional manual teardown (only after verifying this dedicated stage):
+-- DROP FUNCTION public.cp_staging_smoke_allowed(text);
+-- DROP TABLE chronoplan_smoke_guard.allowed;
+-- DROP SCHEMA chronoplan_smoke_guard;
+-- No fixture organization or user deletion is performed by these commands.
