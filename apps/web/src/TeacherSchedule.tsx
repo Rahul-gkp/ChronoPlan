@@ -1,26 +1,53 @@
 import {useEffect,useState,useRef} from 'react';
-import {CalendarDays,ClipboardCheck,Printer,Send} from 'lucide-react';
+import {Printer,Send,WifiOff} from 'lucide-react';
 import {rpc} from './api';
-import './studio.css';
-import {addDay,isoDay,formatTime,monday,utcFromLocal,localTime} from './studioUtils';
+import {addDay,formatTime,monday,utcFromLocal,localTime} from './studioUtils';
+import {PortalAgenda,PortalHero,PortalWeekNav,usePlannerClock} from './PortalPlanner';
+import type {PortalLesson} from './portalPlannerUtils';
+
 type Entry={id:string;title:string;start:string;end:string;status:string;branch:string;subject:string|null;batches:string[];rooms:string[];actual:string|null};
 type Leave={id:string;start:string;end:string;reason:string;state:string};
 type Portal={teacher:string;teacherId:string;weekStart:string;entries:Entry[];leaves:Leave[]};
 export default function TeacherSchedule({o,week}:{o:string;week?:string}){
- const [w,setW]=useState(week??monday()),[data,setData]=useState<Portal|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[s,setS]=useState(''),[e,setE]=useState(''),[reason,setReason]=useState(''),[reporting,setReporting]=useState<Entry|null>(null),[status,setStatus]=useState('confirmed_completed'),[note,setNote]=useState('');
- const generation=useRef(0);
- async function load(){const id=++generation.current;setLoading(true);try{const result=await rpc<Portal>('cp_teacher_portal',{o,w});if(id===generation.current){setData(result);setError('')}}catch(x){if(id===generation.current){setData(null);setError(String(x))}}finally{if(id===generation.current)setLoading(false)}}
- useEffect(()=>{setData(null);void load();const t=setInterval(()=>void load(),60000);return()=>{clearInterval(t);generation.current++}},[o,w]);
- async function leave(){const start=utcFromLocal(s),end=utcFromLocal(e);if(!start||!end||Date.parse(start)>=Date.parse(end)||!reason.trim()){setError('Enter a valid leave period and reason.');return}setBusy(true);try{await rpc('cp_request_leave',{o,s:start,e:end,reason:reason.trim()});setS('');setE('');setReason('');setNotice('Leave request submitted for academic manager approval.');await load()}catch(x){setError(String(x))}finally{setBusy(false)}}
- async function confirmStatus(){if(!reporting)return;setBusy(true);try{await rpc('cp_confirm_session',{o,e:reporting.id,s:status,n:note.trim()});setReporting(null);setNote('');setNotice('Session status recorded. Published timetable is unchanged.');await load()}catch(x){setError(String(x))}finally{setBusy(false)}}
- const today=isoDay(new Date().toISOString());const now=Date.now();const active=data?.entries.filter(x=>x.status!=='cancelled')??[];const current=active.find(x=>Date.parse(x.start)<=now&&Date.parse(x.end)>now);const next=active.filter(x=>Date.parse(x.start)>now).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start))[0];
- return <section className="teacher-portal-print"><div className="page-head"><div><h1>My timetable</h1><p>{data?.teacher??'Teacher portal'} · Published schedule and personal leave requests</p></div>{data&&<button className="secondary" onClick={()=>window.print()}><Printer size={16}/> Print / PDF</button>}</div><div className="card toolbar"><CalendarDays size={18}/><button className="secondary" onClick={()=>setW(addDay(w,-7))}>Previous week</button><label>Week start<input type="date" value={w} onChange={x=>setW(x.target.value)}/></label><button className="secondary" onClick={()=>setW(addDay(w,7))}>Next week</button><button className="secondary" onClick={()=>setW(monday())}>This week</button></div>
- {error&&<p className="error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}{loading&&!data?<div className="card empty">Loading your schedule…</div>:data&&<>
- <div className="card toolbar"><div><small>Scheduled now</small><h3>{current?current.subject||current.title:'No scheduled class'}</h3>{current&&<p>{formatTime(current.start)} – {formatTime(current.end)} · {current.branch}</p>}</div><div><small>Next scheduled class</small><h3>{next?next.subject||next.title:'None in selected week'}</h3>{next&&<p>{isoDay(next.start)} · {formatTime(next.start)} · {next.branch}</p>}</div><div><small>Today’s classes</small><h3>{active.filter(x=>isoDay(x.start)===today).length}</h3><p>Based on published timing</p></div></div>
- <div className="week-grid">{Array.from({length:7},(_,i)=>addDay(data.weekStart,i)).map(day=><div className="day" key={day}><div className="day-head"><strong>{new Date(day+'T12:00Z').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})}</strong></div>{data.entries.filter(x=>isoDay(x.start)===day).map(x=><div className="session" key={x.id}><small>{formatTime(x.start)} – {formatTime(x.end)}</small><strong>{x.subject??x.title}</strong><span>{x.batches.join(', ')} · {x.branch}</span><span>{x.rooms.join(', ')}</span><small>Scheduled: {x.status.replaceAll('_',' ')}</small>{x.actual&&<small>Reported actual: {x.actual.replaceAll('_',' ')}</small>}{x.status!=='cancelled'&&<button className="secondary" onClick={()=>{setReporting(x);setStatus(Date.parse(x.start)<=now?'confirmed_completed':'timing_change_requested');setNote('')}}><ClipboardCheck size={14}/> Report status</button>}</div>)}</div>)}</div>{data.entries.length===0&&<p className="empty">No published sessions for this week.</p>}
- <div className="card teacher-print-hide"><h2>Request leave</h2><p>Choose the date and time range in India time. Approval is managed independently of published schedule changes.</p><form onSubmit={x=>{x.preventDefault();void leave()}}><div className="form-grid"><label>Starts (IST)<input required type="datetime-local" value={s} onChange={x=>setS(x.target.value)}/></label><label>Ends (IST)<input required type="datetime-local" value={e} onChange={x=>setE(x.target.value)}/></label><label>Reason<textarea required maxLength={500} value={reason} onChange={x=>setReason(x.target.value)}/></label></div><button disabled={busy}><Send size={16}/> Submit leave request</button></form></div>
- <div className="card teacher-print-hide"><h2>Leave history</h2><div className="table-wrap"><table><thead><tr><th>Start</th><th>End</th><th>Reason</th><th>Status</th></tr></thead><tbody>{data.leaves.map(x=><tr key={x.id}><td>{localTime(x.start).replace('T',' ')}</td><td>{localTime(x.end).replace('T',' ')}</td><td>{x.reason}</td><td>{x.state}</td></tr>)}</tbody></table>{!data.leaves.length&&<p>No leave requests yet.</p>}</div></div>
- </>}
- {reporting&&<div className="overlay teacher-print-hide"><div className="modal card"><div className="page-head"><h2>Report session status</h2><button className="secondary" onClick={()=>setReporting(null)}>Close</button></div><p>{reporting.subject??reporting.title} · {formatTime(reporting.start)}</p><label>Status<select value={status} onChange={x=>setStatus(x.target.value)}>{Date.parse(reporting.start)<=now&&<option value="confirmed_completed">Confirm completed</option>}<option value="reported_cancelled">Report cancellation</option><option value="timing_change_requested">Request timing change</option></select></label><label>Note<textarea value={note} maxLength={500} onChange={x=>setNote(x.target.value)}/></label><button disabled={busy} onClick={()=>void confirmStatus()}>Submit status</button></div></div>}
+ const [w,setW]=useState(week??monday()),[data,setData]=useState<Portal|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[online,setOnline]=useState(navigator.onLine),[fetchedAt,setFetchedAt]=useState('');
+ const [s,setS]=useState(''),[e,setE]=useState(''),[reason,setReason]=useState(''),[reporting,setReporting]=useState<Entry|null>(null),[status,setStatus]=useState('confirmed_completed'),[note,setNote]=useState('');
+ const generation=useRef(0);const now=usePlannerClock();
+ async function load(){
+  const id=++generation.current;
+  if(!navigator.onLine){setData(null);setFetchedAt('');setLoading(false);setError('A connection is required to verify your teacher account and fetch your timetable.');return;}
+  setLoading(true);
+  try{const result=await rpc<Portal>('cp_teacher_portal',{o,w});if(id===generation.current&&navigator.onLine){setData(result);setFetchedAt(new Date().toISOString());setError('')}}catch(x){if(id===generation.current){setData(null);setFetchedAt('');setError(String(x))}}finally{if(id===generation.current)setLoading(false)}
+ }
+ useEffect(()=>{
+  setData(null);setFetchedAt('');setReporting(null);void load();
+  const t=setInterval(()=>void load(),60000);
+  const onOffline=()=>{setOnline(false);generation.current++;setData(null);setFetchedAt('');setReporting(null);setLoading(false);setError('A connection is required to verify your teacher account and fetch your timetable.')};
+  const onOnline=()=>{setOnline(true);void load()};
+  window.addEventListener('offline',onOffline);window.addEventListener('online',onOnline);
+  return()=>{clearInterval(t);window.removeEventListener('offline',onOffline);window.removeEventListener('online',onOnline);generation.current++};
+ },[o,w]);
+ async function leave(){
+  if(!online)return;
+  const start=utcFromLocal(s),end=utcFromLocal(e);if(!start||!end||Date.parse(start)>=Date.parse(end)||!reason.trim()){setError('Enter a valid leave period and reason.');return}
+  setBusy(true);try{await rpc('cp_request_leave',{o,s:start,e:end,reason:reason.trim()});setS('');setE('');setReason('');setNotice('Leave request submitted for academic manager approval.');await load()}catch(x){setError(String(x))}finally{setBusy(false)}
+ }
+ async function confirmStatus(){
+  if(!reporting||!online)return;setBusy(true);
+  try{await rpc('cp_confirm_session',{o,e:reporting.id,s:status,n:note.trim()});setReporting(null);setNote('');setNotice('Session status recorded. Published timetable is unchanged.');await load()}catch(x){setError(String(x))}finally{setBusy(false)}
+ }
+ const lessons:PortalLesson[]=(data?.entries??[]).map(x=>({id:x.id,title:x.title,subject:x.subject,start:x.start,end:x.end,status:x.status,actual:x.actual,detail:[[x.batches.join(', '),x.branch].filter(Boolean).join(' · '),x.rooms.length?'Room: '+x.rooms.join(', '):'']}));
+ function beginReport(item:PortalLesson){const entry=data?.entries.find(x=>x.id===item.id);if(!entry||entry.status==='cancelled'||!online)return;setReporting(entry);setStatus(Date.parse(entry.start)<=now?'confirmed_completed':'timing_change_requested');setNote('')}
+ return <section className="portal-scope teacher-portal-print">
+  <PortalHero title="My timetable" subtitle={(data?.teacher??'Teacher portal')+' · Published schedule and personal leave requests'} entries={lessons} now={now} available={!!data} status={data?'Published timetable':'Teacher workspace'}>{!!data&&<button className="secondary" onClick={()=>window.print()}><Printer size={16}/> Print / PDF</button>}</PortalHero>
+  <PortalWeekNav value={w} weekStart={data?.weekStart??w} onWeek={setW} onCurrent={()=>setW(monday())} disabled={!online} meta={<><strong>{data?'Published week of '+data.weekStart:'Personal published timetable'}</strong>{fetchedAt&&<span>Last fetched {new Date(fetchedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} (IST)</span>}</>}/>
+  {error&&<div className="portal-alert error" role="alert">{!online&&<WifiOff size={18}/>}<span>{error}</span></div>}{notice&&<p className="portal-alert" role="status">{notice}</p>}
+  {loading&&!data?<div className="portal-card empty">Loading your schedule…</div>:data&&<>
+   <div className="portal-workspace"><div><PortalAgenda weekStart={data.weekStart} entries={lessons} now={now} onReport={online?beginReport:undefined}/>{data.entries.length===0&&<p className="portal-alert">No published sessions for this week.</p>}</div>
+   <aside className="portal-side teacher-print-hide">
+    <div className="portal-card"><h2>Request leave</h2><p>Choose a start and end in India time. Approval is managed independently of published schedule changes.</p><form className="portal-leave-fields" onSubmit={x=>{x.preventDefault();void leave()}}><label>Starts (IST)<input required type="datetime-local" value={s} onChange={x=>setS(x.target.value)}/></label><label>Ends (IST)<input required type="datetime-local" value={e} onChange={x=>setE(x.target.value)}/></label><label>Reason<textarea required maxLength={500} value={reason} onChange={x=>setReason(x.target.value)}/></label><button disabled={busy||!online}><Send size={16}/> Submit leave request</button></form></div>
+    <div className="portal-card"><h2>Leave history</h2><p>Your own recorded requests and their current approval state.</p>{data.leaves.map(x=><article className="portal-leave-record" key={x.id}><small>{localTime(x.start).replace('T',' ')} – {localTime(x.end).replace('T',' ')}</small><span>{x.reason}</span><span className="portal-leave-state">{x.state}</span></article>)}{!data.leaves.length&&<p>No leave requests yet.</p>}</div>
+   </aside></div>
+  </>}
+  {reporting&&<div className="overlay teacher-print-hide portal-report-overlay"><div className="modal card"><div className="page-head"><h2>Report session status</h2><button className="secondary" onClick={()=>setReporting(null)}>Close</button></div><p>{reporting.subject??reporting.title} · {formatTime(reporting.start)}</p><label>Status<select value={status} onChange={x=>setStatus(x.target.value)}>{Date.parse(reporting.start)<=now&&<option value="confirmed_completed">Confirm completed</option>}<option value="reported_cancelled">Report cancellation</option><option value="timing_change_requested">Request timing change</option></select></label><label>Note<textarea value={note} maxLength={500} onChange={x=>setNote(x.target.value)}/></label><button disabled={busy||!online} onClick={()=>void confirmStatus()}>Submit status</button></div></div>}
  </section>
 }

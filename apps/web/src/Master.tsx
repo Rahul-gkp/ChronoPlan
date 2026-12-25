@@ -1,6 +1,7 @@
-import {useEffect,useState} from 'react';
-import {Plus,Save,Trash2} from 'lucide-react';
+import {useEffect,useState,useRef} from 'react';
+import {Plus,Save,Trash2,Building2,BookOpen,GraduationCap,Users,Layers,DoorOpen,Clock3,CalendarClock,CalendarCheck,ClipboardList,ArrowRight,Search,X,Route,ChevronRight,Tag,Check,Inbox,LoaderCircle,type LucideIcon} from 'lucide-react';
 import {rows,saveRow,removeRow,relation,deleteRelation,type Row,type Master as Data} from './api';
+import './master-ui.css';
 type Field={key:string;label:string;type?:string;options?:{id:string;name:string}[];initial?:any;required?:boolean};
 type Config={title:string;table:string;fields:Field[];relations?:{title:string;table:string;anchor:string;other:string;choices:{id:string;name:string}[]}[]};
 const name:Field[]=[{key:'name',label:'Name',required:true},{key:'code',label:'Code',required:true},{key:'active',label:'Active',type:'checkbox',initial:true}];
@@ -18,20 +19,145 @@ function configs(m:Data):Config[]{return [
  {title:'Availability',table:'teacher_availability',fields:[label('teacher_id','Teacher',m.teachers),label('branch_id','Branch (optional)',m.branches,false),{key:'starts_at',label:'Start (IST)',type:'datetime-local',required:true},{key:'ends_at',label:'End (IST)',type:'datetime-local',required:true},label('state','State',['available','preferred','unavailable','reserved','approved_leave'].map(id=>({id,name:id.replace('_',' ')})))]},
  {title:'Lecture requirements',table:'batch_lecture_requirements',fields:[label('branch_id','Branch',m.branches),label('subject_id','Subject',m.subjects),num('count','Weekly lectures',1),num('duration_minutes','Duration (minutes)',80),num('priority','Priority',1)],relations:[{title:'Combined batches',table:'requirement_batches',anchor:'requirement_id',other:'batch_id',choices:m.batches}]},
  ]}
+const sectionInfo:Record<string,{icon:LucideIcon;tone:string;description:string;singular:string}>={
+ branches:{icon:Building2,tone:'blue',description:'Campuses, operating hours and travel connections.',singular:'branch'},
+ subjects:{icon:BookOpen,tone:'lavender',description:'The subjects your classes can be assigned.',singular:'subject'},
+ courses:{icon:GraduationCap,tone:'green',description:'Academic programmes and course categories.',singular:'course'},
+ teachers:{icon:Users,tone:'green',description:'Faculty profiles, workload and verified eligibility.',singular:'teacher'},
+ batches:{icon:Layers,tone:'lavender',description:'Teaching groups, programme, branch and subject links.',singular:'batch'},
+ classrooms:{icon:DoorOpen,tone:'amber',description:'Teaching spaces and seating capacity.',singular:'classroom'},
+ time_slots:{icon:Clock3,tone:'blue',description:'Flexible periods and branch-specific operating days.',singular:'time slot'},
+ session_types:{icon:CalendarClock,tone:'rose',description:'Lecture, exam, special session and resource rules.',singular:'session type'},
+ teacher_availability:{icon:CalendarCheck,tone:'green',description:'Date-specific availability, leave and preferences.',singular:'availability record'},
+ batch_lecture_requirements:{icon:ClipboardList,tone:'amber',description:'Weekly lecture targets, combined batches and priorities.',singular:'lecture requirement'},
+};
+const dayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const fieldDisplay=(f:Field,value:any)=>{
+ if(f.type==='checkbox')return value?'Yes':'No';
+ if(f.type==='datetime-local'&&value){const d=new Date(value);if(!isNaN(d.getTime()))return d.toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'})}
+ if(f.type==='days'&&Array.isArray(value))return value.length?value.map((x:number)=>dayNames[x-1]?.slice(0,3)??x).join(', '):'None';
+ return f.options?.find(a=>a.id===value)?.name??String(value??'—')
+};
 export default function MasterView({o,data,refresh,report}:{o:string;data:Data;refresh:()=>Promise<void>;report:(s:string)=>void}){
- const list=configs(data),[selected,setSelected]=useState('branches'),[items,setItems]=useState<Row[]>([]),[form,setForm]=useState<Row|null>(null),[linkRows,setLinkRows]=useState<Record<string,Row[]>>({}),[busy,setBusy]=useState(false),[search,setSearch]=useState('');
- const c=list.find(x=>x.table===selected)!;
- const load=async()=>{try{setItems(await rows(c.table,o));const links=await Promise.all((c.relations??[]).map(async r=>[r.table,await rows(r.table,o)] as const));setLinkRows(Object.fromEntries(links));}catch(e){report(String(e))}};
- useEffect(()=>{setForm(null);void load()},[selected,o]); 
- function fresh(){setForm({id:crypto.randomUUID(),...Object.fromEntries(c.fields.map(f=>[f.key,f.initial??(f.type==='checkbox'?false:'')]))})}
- async function save(){if(!form)return;setBusy(true);try{const v:Row={id:form.id};for(const f of c.fields){let x=form[f.key];if(f.required&&(x===''||x==null))throw Error(f.label+' is required');if(f.type==='select'&&x==='')x=null;if(f.type==='datetime-local'&&x&&String(x).length===16)x=x+':00+05:30';v[f.key]=x}await saveRow(c.table,o,v);await load();await refresh();report('Saved '+c.title.toLowerCase())}catch(e){report(String(e))}finally{setBusy(false)}}
- const update=(key:string,val:any)=>setForm(f=>({...f,[key]:val}));
- const selectedExists=!!form&&items.some(x=>x.id===form.id);
+ const list=configs(data),[selected,setSelected]=useState('branches'),[items,setItems]=useState<Row[]>([]),[form,setForm]=useState<Row|null>(null),[linkRows,setLinkRows]=useState<Record<string,Row[]>>({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[search,setSearch]=useState('');
+ const c=list.find(x=>x.table===selected)!,info=sectionInfo[selected],Icon=info.icon;
+ const editorRef=useRef<HTMLDivElement>(null),requestRef=useRef(0);
  const [alias,setAlias]=useState(''),[aliases,setAliases]=useState<Row[]>([]);
  const [travelFrom,setTravelFrom]=useState(''),[travelTo,setTravelTo]=useState(''),[travelMinutes,setTravelMinutes]=useState(15);
+ const load=async()=>{
+  const id=++requestRef.current;
+  setLoading(true);
+  try{
+   const [records,links]=await Promise.all([rows(c.table,o),Promise.all((c.relations??[]).map(async r=>[r.table,await rows(r.table,o)] as const))]);
+   if(id===requestRef.current){setItems(records);setLinkRows(Object.fromEntries(links))}
+  }catch(e){if(id===requestRef.current)report(String(e))}finally{if(id===requestRef.current)setLoading(false)}
+ };
+ useEffect(()=>{setForm(null);setSearch('');setItems([]);setLinkRows({});setAlias('');void load();return()=>{requestRef.current++}},[selected,o]);
  useEffect(()=>{if(selected==='teachers')void rows('teacher_aliases',o).then(setAliases).catch(e=>report(String(e)))},[selected,o,form?.id]);
- async function setTeacherAlias(value:string,add:boolean){if(!form||!value.trim())return;try{const f={teacher_id:form.id,alias:value.trim()};if(add)await relation('teacher_aliases',o,f);else await deleteRelation('teacher_aliases',o,f);setAlias('');setAliases(await rows('teacher_aliases',o));await refresh()}catch(e){report(String(e))}}
- async function setTravel(){if(!travelFrom||!travelTo||travelFrom===travelTo||travelMinutes<0){report('Choose two distinct branches and a non-negative travel time');return}try{const f={from_branch_id:travelFrom,to_branch_id:travelTo};await saveRow('branch_travel_times',o,{...f,minutes:travelMinutes});await refresh();report('Directional travel time saved')}catch(e){report(String(e))}}
- async function toggle(rel:NonNullable<Config['relations']>[number],id:string,checked:boolean){if(!form)return;try{const f={[rel.anchor]:form.id,[rel.other]:id};if(checked)await relation(rel.table,o,f);else await deleteRelation(rel.table,o,f);await load();await refresh()}catch(e){report(String(e))}}
- return <section><div className="page-head"><div><h1>Master data</h1><p>Manage your independent academic directory and rules.</p></div><button onClick={fresh}><Plus size={16}/> Add {c.title.toLowerCase()}</button></div><div className="tabs">{list.map(x=><button className={x.table===selected?'active':''} key={x.table} onClick={()=>setSelected(x.table)}>{x.title}</button>)}</div><div className="split"><div className="card"><input placeholder={'Search '+c.title.toLowerCase()} value={search} onChange={e=>setSearch(e.target.value)}/><div className="table-wrap"><table><thead><tr>{c.fields.slice(0,4).map(f=><th key={f.key}>{f.label}</th>)}</tr></thead><tbody>{items.filter(x=>JSON.stringify(x).toLowerCase().includes(search.toLowerCase())).map(x=><tr className="clickable" key={x.id} onClick={()=>setForm({...x})}>{c.fields.slice(0,4).map(f=><td key={f.key}>{f.options?.find(a=>a.id===x[f.key])?.name??String(x[f.key]??'—')}</td>)}</tr>)}</tbody></table></div>{!items.length&&<div className="empty">No records. Add your first {c.title.toLowerCase()}.</div>}</div>{form&&<div className="card"><h2>{selectedExists?'Edit record':'New record'}</h2><form onSubmit={e=>{e.preventDefault();void save()}} className="form-grid">{c.fields.map(f=><label key={f.key}>{f.label}{f.type==='checkbox'?<input type="checkbox" checked={!!form[f.key]} onChange={e=>update(f.key,e.target.checked)}/>:f.type==='days'?<div className="days">{['M','T','W','T','F','S','S'].map((d,i)=><button type="button" key={i} className={(form[f.key]??[]).includes(i+1)?'active':''} onClick={()=>update(f.key,(form[f.key]??[]).includes(i+1)?form[f.key].filter((v:number)=>v!==i+1):[...(form[f.key]??[]),i+1])}>{d}</button>)}</div>:f.type==='select'?<select required={f.required} value={form[f.key]??''} onChange={e=>update(f.key,e.target.value)}><option value="">Choose...</option>{f.options?.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>:<input type={f.type??'text'} required={f.required} value={f.type==='datetime-local'&&form[f.key]?String(form[f.key]).length===16?String(form[f.key]):new Date(new Date(form[f.key]).getTime()+330*60000).toISOString().slice(0,16):form[f.key]??''} onChange={e=>update(f.key,f.type==='number'?Number(e.target.value):e.target.value)}/>}</label>)}<button disabled={busy}><Save size={16}/> Save record</button>{selectedExists&&<button type="button" className="danger" onClick={async()=>{if(!confirm('Delete this record? Referenced records cannot be deleted.'))return;try{await removeRow(c.table,o,form.id);setForm(null);await load();await refresh()}catch(e){report(String(e))}}}><Trash2 size={16}/> Delete</button>}</form>{selectedExists&&(c.relations??[]).map(rel=><div key={rel.table} className="relations"><h3>{rel.title}</h3>{rel.choices.length?rel.choices.map(x=><label key={x.id}><input type="checkbox" checked={(linkRows[rel.table]??[]).some(l=>l[rel.anchor]===form.id&&l[rel.other]===x.id)} onChange={e=>void toggle(rel,x.id,e.target.checked)}/>{x.name}</label>):<p>Create those master records first.</p>}</div>)}{selectedExists&&selected==='teachers'&&<div className="relations"><h3>Teacher aliases</h3><p>Verify each alias. Similar names are not merged.</p>{aliases.filter(a=>a.teacher_id===form.id).map(a=><div className="toolbar" key={a.alias}><span>{a.alias}</span><button type="button" className="secondary" onClick={()=>void setTeacherAlias(a.alias,false)}>Remove</button></div>)}<div className="toolbar"><input placeholder="New alias" value={alias} onChange={e=>setAlias(e.target.value)}/><button type="button" onClick={()=>void setTeacherAlias(alias,true)}>Add alias</button></div></div>}</div>}</div>{selected==='branches'&&<div className="card"><h2>Branch travel times</h2><p>Direction matters. Set both paths when teachers travel both ways. Missing routes block same-day branch changes.</p><div className="toolbar"><select value={travelFrom} onChange={e=>setTravelFrom(e.target.value)}><option value="">From branch</option>{data.branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select><select value={travelTo} onChange={e=>setTravelTo(e.target.value)}><option value="">To branch</option>{data.branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select><input type="number" min="0" aria-label="Travel minutes" value={travelMinutes} onChange={e=>setTravelMinutes(Number(e.target.value))}/><button onClick={()=>void setTravel()}>Save route</button></div><table><thead><tr><th>From</th><th>To</th><th>Minutes</th></tr></thead><tbody>{data.travel.map(r=><tr key={r.fromBranchId+r.toBranchId}><td>{data.branches.find(b=>b.id===r.fromBranchId)?.name}</td><td>{data.branches.find(b=>b.id===r.toBranchId)?.name}</td><td>{r.minutes}</td></tr>)}</tbody></table></div>}</section>
+ const openEditor=(record:Row)=>{
+  setForm(record);setAlias('');
+  if(typeof window!=='undefined'&&window.matchMedia('(max-width:1020px)').matches)requestAnimationFrame(()=>editorRef.current?.scrollIntoView({behavior:'smooth',block:'start'}))
+ };
+ function fresh(){openEditor({id:crypto.randomUUID(),...Object.fromEntries(c.fields.map(f=>[f.key,f.initial??(f.type==='checkbox'?false:'')]))})}
+ async function save(){
+  if(!form)return;setBusy(true);
+  try{
+   const v:Row={id:form.id};
+   for(const f of c.fields){let x=form[f.key];if(f.required&&(x===''||x==null))throw Error(f.label+' is required');if(f.type==='select'&&x==='')x=null;if(f.type==='datetime-local'&&x&&String(x).length===16)x=x+':00+05:30';v[f.key]=x}
+   await saveRow(c.table,o,v);await load();await refresh();report('Saved '+c.title.toLowerCase())
+  }catch(e){report(String(e))}finally{setBusy(false)}
+ }
+ const update=(key:string,val:any)=>setForm(f=>({...f,[key]:val}));
+ const selectedExists=!!form&&items.some(x=>x.id===form.id);
+ async function setTeacherAlias(value:string,add:boolean){
+  if(!form||!value.trim())return;
+  try{const f={teacher_id:form.id,alias:value.trim()};if(add)await relation('teacher_aliases',o,f);else await deleteRelation('teacher_aliases',o,f);setAlias('');setAliases(await rows('teacher_aliases',o));await refresh()}catch(e){report(String(e))}
+ }
+ async function setTravel(){
+  if(!travelFrom||!travelTo||travelFrom===travelTo||travelMinutes<0){report('Choose two distinct branches and a non-negative travel time');return}
+  try{const f={from_branch_id:travelFrom,to_branch_id:travelTo};await saveRow('branch_travel_times',o,{...f,minutes:travelMinutes});await refresh();report('Directional travel time saved')}catch(e){report(String(e))}
+ }
+ async function toggle(rel:NonNullable<Config['relations']>[number],id:string,checked:boolean){
+  if(!form)return;try{const f={[rel.anchor]:form.id,[rel.other]:id};if(checked)await relation(rel.table,o,f);else await deleteRelation(rel.table,o,f);await load();await refresh()}catch(e){report(String(e))}
+ }
+ async function remove(){
+  if(!form||!confirm('Delete this record? Referenced records cannot be deleted.'))return;
+  setBusy(true);try{await removeRow(c.table,o,form.id);setForm(null);await load();await refresh()}catch(e){report(String(e))}finally{setBusy(false)}
+ }
+ const filtered=items.filter(x=>JSON.stringify(x).toLowerCase().includes(search.toLowerCase()));
+ const metrics=[{table:'branches',count:data.branches.length,label:'Branches'},{table:'teachers',count:data.teachers.length,label:'Teachers'},{table:'batches',count:data.batches.length,label:'Batches'},{table:'classrooms',count:data.rooms.length,label:'Classrooms'}];
+ const firstField=c.fields[0];
+ return <section className="master-view">
+  <header className="page-head master-page-head">
+   <div><span className="master-kicker">ACADEMIC DIRECTORY</span><h1>Master data</h1><p>Manage your independent academic directory and rules.</p></div>
+   <button onClick={fresh}><Plus size={17}/> Add {c.title.toLowerCase()}</button>
+  </header>
+  <div className="master-overview" aria-label="Directory overview">
+   {metrics.map(metric=>{const m=sectionInfo[metric.table],MetricIcon=m.icon;return <button type="button" key={metric.table} className={'master-metric tone-'+m.tone+(selected===metric.table?' chosen':'')} aria-pressed={selected===metric.table} onClick={()=>setSelected(metric.table)}>
+    <span className="master-metric-icon"><MetricIcon size={17}/></span><span className="master-metric-copy"><small>{metric.label}</small><strong>{metric.count}</strong></span><ChevronRight className="master-metric-arrow" size={16}/>
+   </button>})}
+  </div>
+  <nav aria-label="Master data categories" className="master-tabs">
+   {list.map(x=>{const ItemIcon=sectionInfo[x.table].icon;return <button type="button" className={x.table===selected?'active':''} aria-current={x.table===selected?'page':undefined} key={x.table} onClick={()=>setSelected(x.table)}><ItemIcon size={16}/>{x.title}</button>})}
+  </nav>
+  <div className={'master-split'+(form?' with-editor':'')}>
+   <div className="card master-record-card">
+    <div className="master-card-heading">
+     <span className={'master-category-icon tone-'+info.tone}><Icon size={22}/></span>
+     <div><span className="master-kicker">DIRECTORY</span><h2>{c.title}</h2><p>{info.description}</p></div>
+     <span className="master-count">{loading?'Loading':items.length+' records'}</span>
+    </div>
+    <label className="master-search"><Search size={17}/><input aria-label={'Search '+c.title.toLowerCase()} placeholder={'Search '+c.title.toLowerCase()} value={search} onChange={e=>setSearch(e.target.value)}/>{search&&<button type="button" className="icon master-clear-search" aria-label="Clear search" onClick={()=>setSearch('')}><X size={16}/></button>}</label>
+    {loading&&!items.length?<div className="master-empty"><LoaderCircle size={25} className="master-loading"/><p role="status">Loading {c.title.toLowerCase()}…</p></div>:filtered.length?<>
+     <div className="table-wrap master-desktop-table">
+      <table><thead><tr>{c.fields.slice(0,4).map(f=><th scope="col" key={f.key}>{f.label}</th>)}</tr></thead>
+       <tbody>{filtered.map(x=><tr className={'clickable'+(form?.id===x.id?' master-selected':'')} key={x.id} onClick={()=>openEditor({...x})}>
+        {c.fields.slice(0,4).map((f,i)=><td key={f.key}>{i===0?<button type="button" className="master-table-link" onClick={e=>{e.stopPropagation();openEditor({...x})}} aria-label={'Edit '+fieldDisplay(f,x[f.key])}>{fieldDisplay(f,x[f.key])}<ChevronRight size={14}/></button>:f.key==='active'?<span className={'master-status '+(x[f.key]?'is-active':'')}>{x[f.key]?'Active':'Inactive'}</span>:fieldDisplay(f,x[f.key])}</td>)}
+       </tr>)}</tbody>
+      </table>
+     </div>
+     <div className="master-mobile-list" aria-label={c.title+' records'}>
+      {filtered.map(x=><button type="button" className={'master-record-item'+(form?.id===x.id?' master-selected':'')} key={x.id} onClick={()=>openEditor({...x})} aria-label={'Edit '+fieldDisplay(firstField,x[firstField.key])}>
+       <span className={'master-record-icon tone-'+info.tone}><Icon size={18}/></span>
+       <span className="master-record-copy"><strong>{fieldDisplay(firstField,x[firstField.key])}</strong><span>{c.fields.slice(1,4).filter(f=>f.key!=='active').map(f=>fieldDisplay(f,x[f.key])).join(' · ')}</span></span>
+       {Object.prototype.hasOwnProperty.call(x,'active')&&<span className={'master-status '+(x.active?'is-active':'')}>{x.active?'Active':'Inactive'}</span>}
+       <ChevronRight size={16} className="master-record-arrow"/>
+      </button>)}
+     </div>
+    </>:<div className="master-empty">
+     <span className={'master-empty-icon tone-'+info.tone}><Inbox size={28}/></span>
+     <h3>{items.length?'No matching records':'No records'}</h3><p>{items.length?'Try a different name or code.':'Add your first '+info.singular+' to the directory.'}</p>
+     {items.length?<button className="secondary" onClick={()=>setSearch('')}>Clear search</button>:<button className="secondary" onClick={fresh}><Plus size={16}/> Add {c.title.toLowerCase()}</button>}
+    </div>}
+    {!!items.length&&<p className="master-list-footer" aria-live="polite">{filtered.length} of {items.length} records</p>}
+   </div>
+   {form&&<div className="card master-editor" ref={editorRef}>
+    <div className="master-editor-heading"><span className={'master-category-icon tone-'+info.tone}><Icon size={20}/></span><div><span className="master-kicker">{c.title.toUpperCase()}</span><h2>{selectedExists?'Edit record':'New record'}</h2>{selectedExists&&<p>{fieldDisplay(firstField,form[firstField.key])}</p>}</div><button className="secondary icon master-close" type="button" aria-label="Close editor" onClick={()=>setForm(null)}><X size={18}/></button></div>
+    <form onSubmit={e=>{e.preventDefault();void save()}} className="form-grid master-form">
+     {c.fields.map(f=>
+      f.type==='days'?<fieldset className="master-days-field" key={f.key}><legend>{f.label}</legend><div className="days">{['M','T','W','T','F','S','S'].map((d,i)=>{const isOn=(form[f.key]??[]).includes(i+1);return <button type="button" key={i} aria-pressed={isOn} aria-label={dayNames[i]} className={isOn?'active':''} onClick={()=>update(f.key,isOn?form[f.key].filter((v:number)=>v!==i+1):[...(form[f.key]??[]),i+1])}>{d}</button>})}</div></fieldset>:
+      <label key={f.key} className={f.type==='checkbox'?'master-toggle-field':''}>
+       {f.label}{f.type==='checkbox'?<span className="master-toggle-control"><input type="checkbox" checked={!!form[f.key]} onChange={e=>update(f.key,e.target.checked)}/><span>{form[f.key]?'Enabled':'Disabled'}</span></span>:
+       f.type==='select'?<select required={f.required} value={form[f.key]??''} onChange={e=>update(f.key,e.target.value)}><option value="">Choose...</option>{f.options?.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select>:
+       <input type={f.type??'text'} required={f.required} value={f.type==='datetime-local'&&form[f.key]?String(form[f.key]).length===16?String(form[f.key]):new Date(new Date(form[f.key]).getTime()+330*60000).toISOString().slice(0,16):form[f.key]??''} onChange={e=>update(f.key,f.type==='number'?Number(e.target.value):e.target.value)}/>}
+      </label>)}
+     <div className="master-form-actions"><button disabled={busy}><Save size={16}/> Save record</button>{selectedExists&&<button type="button" className="danger" disabled={busy} onClick={()=>void remove()}><Trash2 size={16}/> Delete</button>}</div>
+    </form>
+    {selectedExists&&(c.relations??[]).map(rel=>{
+     const linked=(linkRows[rel.table]??[]).filter(l=>l[rel.anchor]===form.id).length;
+     return <div key={rel.table} className="master-relation"><div className="master-relation-heading"><h3>{rel.title}</h3><span className="master-count">{linked} selected</span></div>{rel.choices.length?<div className="master-choice-list">{rel.choices.map(x=><label key={x.id}><input type="checkbox" checked={(linkRows[rel.table]??[]).some(l=>l[rel.anchor]===form.id&&l[rel.other]===x.id)} onChange={e=>void toggle(rel,x.id,e.target.checked)}/>{x.name}</label>)}</div>:<p>Create those master records first.</p>}</div>
+    })}
+    {selectedExists&&selected==='teachers'&&<div className="master-relation"><div className="master-relation-heading"><h3><Tag size={17}/> Teacher aliases</h3><span className="master-count">{aliases.filter(a=>a.teacher_id===form.id).length}</span></div><p>Verify each alias. Similar names are not merged.</p><div className="master-alias-list">{aliases.filter(a=>a.teacher_id===form.id).map(a=><div className="master-alias-item" key={a.alias}><span>{a.alias}</span><button type="button" className="secondary" onClick={()=>void setTeacherAlias(a.alias,false)}>Remove</button></div>)}</div><div className="master-alias-add"><input aria-label="New alias" placeholder="New alias" value={alias} onChange={e=>setAlias(e.target.value)}/><button type="button" onClick={()=>void setTeacherAlias(alias,true)}>Add alias</button></div></div>}
+   </div>}
+  </div>
+  {selected==='branches'&&<section className="card master-travel">
+   <div className="master-card-heading"><span className="master-category-icon tone-blue"><Route size={22}/></span><div><span className="master-kicker">SCHEDULING RULE</span><h2>Branch travel times</h2><p>Direction matters. Set both paths when teachers travel both ways. Missing routes block same-day branch changes.</p></div><span className="master-count">{data.travel.length} routes</span></div>
+   <div className="master-travel-form">
+    <label>From branch<select value={travelFrom} onChange={e=>setTravelFrom(e.target.value)}><option value="">From branch</option>{data.branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+    <label>To branch<select value={travelTo} onChange={e=>setTravelTo(e.target.value)}><option value="">To branch</option>{data.branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+    <label>Travel minutes<input type="number" min="0" aria-label="Travel minutes" value={travelMinutes} onChange={e=>setTravelMinutes(Number(e.target.value))}/></label><button onClick={()=>void setTravel()}>Save route</button>
+   </div>
+   {data.travel.length?<div className="master-route-list" aria-label="Configured directional travel times">{data.travel.map(r=><div key={r.fromBranchId+r.toBranchId} className="master-route"><span>{data.branches.find(b=>b.id===r.fromBranchId)?.name}</span><ArrowRight size={15}/><span>{data.branches.find(b=>b.id===r.toBranchId)?.name}</span><span className="master-route-time"><Clock3 size={14}/>{r.minutes} min</span></div>)}</div>:<div className="master-travel-empty"><Route size={17}/> No travel routes configured yet.</div>}
+  </section>}
+ </section>
 }

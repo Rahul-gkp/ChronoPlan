@@ -13,6 +13,12 @@ This is a staged workflow for a **new empty organisation**; use fictional names 
 
 Use fictional records for initial testing. No institution directory or rule templates are shipped. Resolve any duplicate teacher names, branch ambiguity, aliases and weekly-off days before importing authorized records. Never import the same roster blindly twice.
 
+## Responsive planner navigation
+
+The updated interface uses a compact desktop icon rail and a mobile bottom navigation bar. Overview, Timetable Studio, Master data and Reports have direct mobile shortcuts; open **More** for the remaining permitted modules. Expand the rail or use the page command palette (Ctrl/Cmd+K on desktop) to see menu names. The contextual dashboard panel shows live data-derived academic information, not an AI assistant.
+
+The **Daily academic planner** is now the default timetable view. Pick a week/version, select a date from the week strip or date field, and use branch/batch/teacher filters to focus the agenda. Sessions are ordered by exact times and grouped by morning, afternoon and evening. Tap/click a card to inspect or edit an authorised draft session. Mobile uses a vertically scrolling agenda and compact **Manage** and **Filters** controls rather than requiring a wide desktop spreadsheet. Switch the Timetable view to **Weekly batch matrix** for the familiar complete batch timetable and matrix print layouts. Existing teacher, room and examination views and exports remain available.
+
 ## Create and edit a timetable
 
 1. Open Timetable Studio and choose a Monday start date. Create a draft for the week.

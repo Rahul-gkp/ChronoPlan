@@ -1,0 +1,20 @@
+import {describe,it,expect} from 'vitest';
+import {renderToStaticMarkup} from 'react-dom/server';
+import AcademicPlanner,{agendaPeriod,groupAgenda,dayLabel} from './AcademicPlanner';
+import type {Master} from './api';
+import type {Session,ScheduleVersion} from '../../../packages/shared-types';
+const m:Master={timezone:'Asia/Kolkata',branches:[{id:'b',name:'Betiahata',code:'HO',active:true,open:'08:00',close:'20:00'}],courses:[],subjects:[{id:'physics',name:'Physics',code:'PHY',active:true}],teachers:[{id:'t',name:'Fixture mentor',code:'FM',active:true,subjectIds:['physics'],batchIds:['batch'],branchIds:['b'],weeklyOffs:[],maxDailyLectures:6,maxWeeklyLectures:30,maxDailyMinutes:480,maxConsecutive:3,minBreakMinutes:5,substituteEligible:true,aliases:[]}],batches:[{id:'batch',name:'IIT Learner',code:'L1M',active:true,branchId:'b',courseId:null,strength:30,subjectIds:['physics'],operatingDays:[1,2,3,4,5,6],maxDailyClasses:4}],rooms:[{id:'r',name:'Hall 1',code:'H1',active:true,branchId:'b',capacity:40,equipment:[]}],sessionTypes:[{id:'major',name:'Major test',code:'MT',color:'#a04680',teacherRequired:true,roomRequired:true,batchRequired:true,blocksResources:true,countsWorkload:true,studentVisible:true}],slots:[],availability:[],travel:[],requirements:[],blockedEvents:[],roomsRequired:true};
+const session=(id:string,start:string,end:string,locked=false,status:Session['status']='scheduled'):Session=>({id,branchId:'b',subjectId:'physics',typeId:'major',title:id,batchIds:['batch'],teacherIds:['t'],roomIds:['r'],start,end,locked,status});
+const first=session('Locked physics test','2026-12-21T02:30:00Z','2026-12-21T03:50:00Z',true);
+const noon=session('Noon test','2026-12-21T06:30:00Z','2026-12-21T07:30:00Z');
+const evening=session('Evening test','2026-12-21T11:30:00Z','2026-12-21T12:30:00Z');
+const cancelled=session('Cancelled afternoon test','2026-12-21T08:00:00Z','2026-12-21T09:00:00Z',false,'cancelled');
+const other=session('Other day','2026-12-22T02:30:00Z','2026-12-22T03:50:00Z');
+const entries=[evening,cancelled,other,noon,first];
+const version:ScheduleVersion={id:'v',weekStart:'2026-12-21',state:'draft',revision:4,entries};
+const days=['2026-12-21','2026-12-22','2026-12-23','2026-12-24','2026-12-25','2026-12-26','2026-12-27'];
+describe('Academic planner',()=>{
+ it('groups chronologically using organization-local time, inclusive noon/17 boundaries',()=>{expect(agendaPeriod(noon,m.timezone)).toBe('afternoon');expect(agendaPeriod(evening,m.timezone)).toBe('evening');const groups=groupAgenda(entries,days[0],m.timezone);expect(groups.map(g=>g.entries.map(e=>e.id))).toEqual([[first.id],[noon.id,cancelled.id],[evening.id]])});
+ it('names date strip accessibly',()=>expect(dayLabel(days[0])).toBe('Monday, 21 December 2026'));
+ it('renders only the selected day with precise times, batch code, teacher, room and exam/locked/cancelled statuses',()=>{const html=renderToStaticMarkup(<AcademicPlanner m={m} version={version} day={days[0]} days={days} entries={entries} canEdit teacherText={()=>m.teachers[0].name} isExam={()=>true} onSelectDay={()=>{}} onPrevious={()=>{}} onNext={()=>{}} canPrevious={false} canNext onOpen={()=>{}} onCreate={()=>{}} onDrop={()=>{}}/>);expect(html).toContain('08:00–09:20');expect(html).toContain('L1M');expect(html).toContain('Fixture mentor');expect(html).toContain('Hall 1');expect(html).toContain('Examination');expect(html).toContain('Locked');expect(html).toContain('Cancelled afternoon test');expect(html).not.toContain('Other day');expect(html).toContain('aria-label="Monday, 21 December 2026"');expect(html).toContain('aria-pressed="true"');expect(html).toContain('Total session time');expect(html).toContain('3h 20m')});
+});

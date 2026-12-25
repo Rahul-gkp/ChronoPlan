@@ -71,4 +71,5 @@ jobs:
           trap 'kill "$MOCK_PID" || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4174/ >/dev/null && break; sleep 1; done
           npm --prefix tests/e2e run test:mocked
+          npm --prefix tests/e2e run test:responsive
         working-directory: .
