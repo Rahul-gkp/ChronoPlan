@@ -10,12 +10,17 @@ from functools import lru_cache
 from itertools import combinations
 from uuid import uuid4, uuid5, NAMESPACE_URL
 from time import monotonic
+import os
 from zoneinfo import ZoneInfo
 from ortools.sat.python import cp_model
 
 RESOURCE_KEYS = ("teacherIds", "batchIds", "roomIds")
 DENIED = {"unavailable", "approved_leave", "reserved", "temporarily_unavailable", "weekly_off"}
 REGULAR = {"regular", "lecture", "regular lecture"}
+def _limit_env(name,default,upper):
+    try:return max(1,min(upper,int(os.environ.get(name,default))))
+    except (TypeError,ValueError):return default
+
 DEFAULT_WEIGHTS = {"coverage":45, "balance":10, "distribution":10, "idle":8,
                    "travel":7, "classroom":5, "preferred":10, "stability":5}
 
@@ -441,7 +446,9 @@ def _greedy_incumbent(ctx,occ,existing,done,deadline,cancel,room_pools):
 
 def generate(data, cancel=None, on_solver=None):
     started=monotonic();ctx=Context(data);existing=data["existing"];weights=_weights(data)
-    deadline=started+max(0.001,min(120,data["timeLimitSeconds"]))
+    deadline=started+max(0.001,min(_limit_env("SCHEDULER_MAX_TIME_SECONDS",120,120),data["timeLimitSeconds"]))
+    max_occurrences=_limit_env("SCHEDULER_MAX_OCCURRENCES",50000,100000)
+    max_choices=_limit_env("SCHEDULER_MAX_CHOICES",300000,1000000)
     stats={"occurrences":0,"teacherChoices":0,"roomChoices":0}
     def result(status, entries, conflicts, unmet):
         payload={"status":status,"entries":entries,"conflicts":conflicts,"unmet":unmet,
@@ -529,6 +536,9 @@ def generate(data, cancel=None, on_solver=None):
             rids=[q["id"] for q in rooms if not ctx.room_rule(q["id"],s) and
                   not any(collision(s,p) for p in fixed[("roomIds",q["id"])])] if require_rooms else []
             if not tids or (require_rooms and not rids):continue
+            if stats["occurrences"]+1>max_occurrences or stats["teacherChoices"]+stats["roomChoices"]+len(tids)+len(rids)>max_choices:
+                stats["limitReason"]="configured_worker_model_limit"
+                return result("error",existing,[],missing(done,by_req,"Worker model limit reached; narrow generation scope"))
             # One selected occurrence links exactly one teacher and, if enabled, one room.
             x=model.new_bool_var(f"occ{len(occ)}")
             ys={tid:model.new_bool_var(f"t{len(occ)}_{i}") for i,tid in enumerate(tids)}

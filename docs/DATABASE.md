@@ -61,3 +61,7 @@ Fixture constructs fictional auth roles/resources in memory, not real academic o
 Scope limitations: no arbitrary no-code rule builder, recurring availability/leave model in this SQL checkpoint (date-specific windows + weekly offs supported), granular branch management, SaaS subscription enforcement, full DB-backed substitution workflow, multi-branch partial publication, or durable scheduler job persistence/retry across service restart. There is not yet live-verified commercial readiness. Take a backup before any production migration or restore; use separate staging credentials and a restore rehearsal. A damaged configuration or changed hard rule is rejected rather than silently relaxed.
 
 For the next actual hosted two-user/two-tenant acceptance step, follow [STAGING_SMOKE.md](STAGING_SMOKE.md). The guarded opt-in smoke requires an explicitly allowlisted stage project and fictional logins; it never auto-runs in CI or touches production.
+
+## Priority 1 draft editing
+
+The additive migration `020_draft_editing_templates.sql` provides validated atomic bulk edit, rolled-back candidate preview, revision-bound 50-step undo/redo, and immutable weekly template snapshots with revalidated application. Existing published data is unchanged. Full API details, boundaries and the 20-check dedicated PostgreSQL fixture are in [DRAFT_EDITING.md](DRAFT_EDITING.md). Apply after 015; later feature migrations retain their own ACLs.

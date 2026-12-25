@@ -61,6 +61,9 @@ test('Responsive planner, master data and dashboard at 1440/390/360px',async()=>
    if(path==='/auth/v1/token')return json(session);
    if(path==='/auth/v1/user')return json(user);
    if(path==='/rest/v1/rpc/cp_member_role')return json('owner');
+   if(path==='/rest/v1/rpc/cp_draft_history_state'){assert.deepEqual(req.postDataJSON(),{o:org,v:version});return json({canUndo:false,canRedo:false})}
+   if(path==='/functions/v1/scheduler-proxy'){const body=req.postDataJSON();assert.equal(body.organizationId,org);assert.equal(body.action,'list');assert.equal(body.payload.draftId,version);return json([])}
+
    if(path.startsWith('/rest/v1/')&&req.method()==='GET'&&!path.includes('/rpc/'))return json(fixture[path.split('/').at(-1)]||[]);
    blocked.push(path);return json({message:'Synthetic fixture only'},400);
   });

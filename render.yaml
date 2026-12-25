@@ -1,0 +1,32 @@
+# One explicitly free, disposable staging web service; no database or paid worker.
+services:
+  - type: web
+    name: chronoplan-scheduler
+    runtime: docker
+    plan: free
+    rootDir: apps/scheduler
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: SCHEDULER_MODE
+        value: durable
+      - key: SCHEDULER_WORKERS
+        value: "1"
+      - key: SCHEDULER_MAX_QUEUE
+        value: "4"
+      - key: SCHEDULER_MAX_PAYLOAD_BYTES
+        value: "1000000"
+      - key: SCHEDULER_MAX_OCCURRENCES
+        value: "3000"
+      - key: SCHEDULER_MAX_CHOICES
+        value: "18000"
+      - key: SCHEDULER_MAX_TIME_SECONDS
+        value: "30"
+      - key: SCHEDULER_INTERNAL_TOKEN
+        sync: false
+      - key: SCHEDULER_CALLBACK_URL
+        sync: false
+      - key: SCHEDULER_CALLBACK_API_KEY
+        sync: false

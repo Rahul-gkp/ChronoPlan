@@ -1,0 +1,56 @@
+{
+  "batches": 250,
+  "teachers": 128,
+  "rooms": 36,
+  "target": 1000,
+  "scheduled": 0,
+  "unmet": 1000,
+  "timeLimitSeconds": 20.0,
+  "wallSeconds": 0.604,
+  "status": "error",
+  "hardConflicts": 0,
+  "stats": {
+    "occurrences": 3000,
+    "teacherChoices": 3000,
+    "roomChoices": 9000,
+    "roomPools": 6,
+    "limitReason": "configured_worker_model_limit"
+  },
+  "quality": {
+    "score": 0.0,
+    "components": {
+      "coverage": 0.0,
+      "balance": 100.0,
+      "distribution": 100,
+      "idle": 100,
+      "travel": 100,
+      "classroom": 100,
+      "preferred": 100,
+      "stability": 100
+    },
+    "applicable": {
+      "coverage": true,
+      "balance": false,
+      "distribution": false,
+      "idle": false,
+      "travel": false,
+      "classroom": false,
+      "preferred": false,
+      "stability": false
+    },
+    "weights": {
+      "coverage": 45,
+      "balance": 10,
+      "distribution": 10,
+      "idle": 8,
+      "travel": 7,
+      "classroom": 5,
+      "preferred": 10,
+      "stability": 5
+    },
+    "fulfilled": 0,
+    "required": 1000,
+    "teacherIdleMinutes": 0.0,
+    "teacherTravelMinutes": 0.0
+  }
+}

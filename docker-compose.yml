@@ -3,6 +3,7 @@ services:
     build:
       context: ./apps/scheduler
     environment:
+      SCHEDULER_MODE: memory # Explicit disposable local-only job registry
       SCHEDULER_INTERNAL_TOKEN: ${SCHEDULER_INTERNAL_TOKEN:?Set a strong scheduler-only token in .env}
     ports:
       - "127.0.0.1:8080:8080"

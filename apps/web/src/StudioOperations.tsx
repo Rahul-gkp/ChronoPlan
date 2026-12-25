@@ -1,9 +1,10 @@
 import {useState,useEffect} from 'react';
 import {CalendarCheck,UserRoundCog,AlertTriangle,CalendarClock,Clock3,CheckCircle2,RefreshCw} from 'lucide-react';
 import type {Master} from './api';
-import {saveEntry,scheduler,rows,rpc,type Row} from './api';
+import {rows,rpc,type Row} from './api';
 import type {ScheduleVersion,Session,Conflict} from '../../../packages/shared-types';
 import {currentVersion,teachersFor,makeRequest,label,names,isoDay,formatTime,overlaps} from './studioUtils';
+import {commitDraft,previewDraft} from './draftEditing';
 import './studio.css';
 type Props={o:string;m:Master;versions:ScheduleVersion[];refresh:()=>Promise<void>;report:(s:string)=>void;role?:string};
 export default function StudioOperations({o,m,versions,refresh,report,role}:Props){
@@ -21,12 +22,12 @@ export default function StudioOperations({o,m,versions,refresh,report,role}:Prop
  async function check(id:string){
   if(!s||!v||!assigned)return;setBusy(true);setCandidate(null);setIssues([]);
   const entry={...s,teacherIds:s.teacherIds.map(t=>t===assigned?id:t)};
-  try{const req=makeRequest(m,v);req.existing=v.entries.map(e=>e.id===s.id?entry:e);const r=await scheduler(o,'validate',req);const conflicts=(r.conflicts??[]) as Conflict[];const critical=conflicts.filter(c=>c.severity==='critical');setIssues(conflicts);
-   if(critical.length){report('The proposed draft still has critical conflicts. Resolve these before applying.');return}
+  try{const r=await previewDraft(o,v,{upserts:[entry],delete_ids:[]});const conflicts=(r.conflicts??[]) as Conflict[];const critical=conflicts.filter(c=>c.severity==='critical');setIssues(conflicts);
+   if(!r.valid||critical.length){report(r.message||'The proposed draft still has critical conflicts. Resolve these before applying.');return}
    setCandidate({entry,version:v.id,revision:v.revision,old:assigned,teacher:id});report('Replacement passed the current scheduling validator. Review and apply.');
   }catch(e){report('Cannot verify substitute: '+String(e))}finally{setBusy(false)}
  }
- async function apply(){if(!candidate||!v||candidate.version!==v.id||candidate.revision!==v.revision){report('Draft changed. Re-check your substitute.');return}setBusy(true);try{await saveEntry(o,v,candidate.entry);setCandidate(null);await refresh();report('Replacement saved to the draft. Publish the approved revision to notify timetable viewers.')}catch(e){report(String(e))}finally{setBusy(false)}}
+ async function apply(){if(!candidate||!v||candidate.version!==v.id||candidate.revision!==v.revision){report('Draft changed. Re-check your substitute.');return}setBusy(true);try{await commitDraft(o,v,{upserts:[candidate.entry],delete_ids:[]});setCandidate(null);await refresh();report('Replacement saved to the draft. Publish the approved revision to notify timetable viewers.')}catch(e){report(String(e))}finally{setBusy(false)}}
  const examTypes=m.sessionTypes.filter(t=>/test|exam|crt|mrts|pre.board|olympiad/i.test(`${t.name} ${t.code}`));const examSet=new Set(examTypes.map(t=>t.id));
  const exams=v?.entries.filter(e=>examSet.has(e.typeId))??[];
  const candidates=s&&v&&!s.locked?teachersFor(s,m,v):[];
@@ -47,7 +48,7 @@ export default function StudioOperations({o,m,versions,refresh,report,role}:Prop
  <div className="card ops-card"><div className="ops-card-head"><div><span className="ops-icon ops-icon-amber"><AlertTriangle size={20}/></span><div><h2>Sessions affected by recorded unavailability</h2><p>Review coverage for every affected draft session.</p></div></div></div>
    {unavailable.length?<div className="ops-list">{unavailable.map(e=><article className="ops-item" key={e.id}><div className="ops-item-copy"><span className="ops-status ops-status-pending">Review coverage</span><strong>{e.title||label(m.subjects,e.subjectId)}</strong><small>{isoDay(e.start,m.timezone)} · {formatTime(e.start,m.timezone)} – {formatTime(e.end,m.timezone)}</small><p>{names(m.teachers,e.teacherIds)} · {names(m.batches,e.batchIds)}</p></div><div className="ops-item-actions"><button className="secondary" onClick={()=>{setSid(e.id);setOld('')}}>Review</button></div></article>)}</div>:<div className="ops-empty">No overlapping recorded leave or unavailability in this draft. Weekly offs, travel and eligibility are checked in Timetable Studio's validation.</div>}
  </div>
- <div className="card ops-card"><div className="ops-card-head"><div><span className="ops-icon"><UserRoundCog size={20}/></span><div><h2>Substitute teacher finder</h2><p>Screen replacements for eligibility, availability, branch travel and workload. The solver validates the complete proposed draft before applying.</p></div></div></div>
+ <div className="card ops-card"><div className="ops-card-head"><div><span className="ops-icon"><UserRoundCog size={20}/></span><div><h2>Substitute teacher finder</h2><p>Screen replacements for eligibility, availability, branch travel and workload. The authoritative server validates the complete proposed draft before applying.</p></div></div></div>
    <div className="form-grid"><label>Session<select aria-label="Session" value={sid} onChange={e=>{setSid(e.target.value);setOld('')}}><option value="">Choose session</option>{sessions.map(e=><option key={e.id} value={e.id}>{isoDay(e.start,m.timezone)} · {formatTime(e.start,m.timezone)} · {e.title||label(m.subjects,e.subjectId)} · {names(m.batches,e.batchIds)}</option>)}</select></label>{s&&<label>Teacher to replace<select aria-label="Teacher to replace" value={assigned??''} onChange={e=>setOld(e.target.value)}>{s.teacherIds.map(t=><option key={t} value={t}>{label(m.teachers,t)}</option>)}</select></label>}</div>
    {s?.locked?<div className="ops-empty error">This session is locked. An academic manager must unlock the draft entry first.</div>:s&&<><div className="ops-list" style={{marginTop:15}}>{candidates.map(c=><article className="ops-item" key={c.teacher.id}><div className="ops-item-copy"><strong>{c.teacher.name} <small>{c.teacher.code}</small></strong><span className="ops-score">Screening <progress max={100} value={c.score}/> {c.score}/100</span><p>{c.why.join(' · ')}</p></div><div className="ops-item-actions"><button className="secondary" disabled={busy||!editable} onClick={()=>void check(c.teacher.id)}>Validate</button></div></article>)}</div>{!candidates.length&&<div className="ops-empty">No candidates pass local screening. Consider alternative times or review the academic eligibility rules.</div>}
    {issues.length>0&&<div className="ops-validation" role="status">{issues.map((x,i)=><p key={i} className={x.severity==='critical'?'error':''}>{x.severity} · {x.message}</p>)}</div>}{candidate&&<div className="ops-validation"><strong><CheckCircle2 size={17}/> Replace {label(m.teachers,candidate.old)} with {label(m.teachers,candidate.teacher)}?</strong><div className="ops-item-actions"><button disabled={busy||!editable} onClick={()=>void apply()}>Apply to draft</button><button className="secondary" onClick={()=>setCandidate(null)}>Discard</button></div></div>}</>}

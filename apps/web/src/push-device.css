@@ -1,0 +1,25 @@
+.push-device-panel{min-width:0;max-width:100%}
+.push-device-panel .push-device-intro{display:flex;align-items:flex-start;gap:13px;padding:15px;background:var(--pastel-lilac);border-radius:var(--radius-control,12px);margin-bottom:15px}
+.push-device-panel .push-device-intro>div{min-width:0}
+.push-device-panel .push-device-intro p{margin:4px 0 0;font-size:13px;line-height:1.5}
+.push-device-panel .push-device-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:15px;color:var(--accent);background:var(--surface)}
+.push-device-panel .sec-callout{margin-bottom:10px}
+.push-device-panel .push-device-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}
+.push-device-panel .push-device-facts>div{display:flex;flex-direction:column;gap:6px;background:var(--sub);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
+.push-device-panel .push-device-facts strong{font-size:14px;overflow-wrap:anywhere}
+.push-device-panel .push-device-facts small{font-size:11px}
+.push-device-panel .push-device-controls{max-width:460px;margin:15px 0 9px}
+.push-device-panel .push-device-controls label{font-weight:700}
+.push-device-panel .push-device-controls input{max-width:170px}
+.push-device-panel .push-device-controls>small{display:flex;align-items:center;gap:6px;margin-top:5px}
+.push-device-panel .push-device-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.push-device-panel .push-device-actions>button{min-height:43px;white-space:normal}
+.push-device-panel .push-device-privacy{display:flex;align-items:flex-start;gap:8px;padding:12px 0 0;margin-top:15px;border-top:1px solid var(--line);color:var(--muted)}
+.push-device-panel .push-device-privacy>svg{color:var(--accent);margin-top:2px}
+.push-device-panel .push-device-privacy p{margin:0;font-size:11px;line-height:1.55}
+@media(max-width:600px){
+ .push-device-panel .push-device-facts{grid-template-columns:1fr;gap:7px}
+ .push-device-panel .push-device-facts>div{flex-direction:row;justify-content:space-between;align-items:center;gap:12px}
+ .push-device-panel .push-device-facts strong{text-align:right;font-size:13px}
+ .push-device-panel .push-device-actions>button{width:100%}
+}
