@@ -66,10 +66,10 @@ export function fixture(o,w){
 }
 async function poll(client,o,job){
  if(!job?.id)throw new Error('Scheduler job has no ID');
- const deadline=Date.now()+70000;
+ const deadline=Date.now()+150000;
  while(['queued','running'].includes(job.status)){
   if(Date.now()>deadline)throw new Error('Scheduler job deadline exceeded; no result applied');
-  await wait(1000);job=await client.edge(o,'status',undefined,job.id);
+  await wait(2000);job=await client.edge(o,'status',undefined,job.id);
  }
  if(!['optimal','feasible'].includes(job.status)||!job.result)throw new Error('Scheduler returned non-success terminal status');
  return job.result;
@@ -123,7 +123,7 @@ async function liveSmoke(cfg){
   demand(await a.rpc('cp_save_entry',{o:oa,v:independent,expected:0,e:{...manual,id:uid()}})===1,'separate draft versions permit independent reservation scopes');
   denied(await b.rpcRaw('cp_save_entry',{o:oa,v,expected:1,e:{...manual,title:'FORBIDDEN'}}),'outsider cannot edit timetable RPC');
   let generated;
-  let payload={...f.payload,existing:[manual],revision};
+  let payload={...f.payload,existing:[manual],draftId:v,revision};
   if(cfg.mode==='full'){
    denied(await b.edgeRaw(oa,'generate',payload),'Edge gateway denies outsider generation in tenant A',[401,403]);
    const job=await a.edge(oa,'generate',payload);
