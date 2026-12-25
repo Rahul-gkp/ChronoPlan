@@ -71,3 +71,7 @@ CHRONOPLAN_PAGES_DIST=/tmp/chronoplan-pages-fixture npm --prefix tests/e2e run t
 ```
 
 The fixture starts its own ephemeral loopback static server with GitHub Pages-style 404 handling. Actual Chromium checks a direct nested public route's URL/query restoration, synthetic rendered timetable, nested assets, manifest and service worker scope, and password-reset redirect path. External requests are either intercepted fictional API responses or blocked; no real provider, email or GitHub account is used. On Windows, set the same environment variables in PowerShell, choose a dedicated temporary output folder and run the equivalent npm commands. Set `CHROMIUM_PATH` if using an installed executable instead of Playwright's own browser.
+
+## Responsive redesign fixture
+
+With the same fictional Vite/Supabase mock server used by `test:mocked`, run `npm run test:responsive` from this directory. The actual Chromium check exercises desktop and narrow mobile Dashboard/Studio navigation, mobile Manage and Filters, day selection, session editor, retained weekly matrix, master form and reports, verifying no viewport body overflow or unexpected real network calls. Optionally set `CHRONOPLAN_RESPONSIVE_SCREENSHOTS` to an existing local directory for sample screenshot output (fictional data only; do not commit screenshots).

@@ -1,9 +1,11 @@
 import {useEffect,useState,useRef} from 'react';
-import {CalendarDays,Printer,Share2,WifiOff} from 'lucide-react';
+import {Printer,Share2,WifiOff} from 'lucide-react';
 import {rpc} from './api';
 import {APP_BASE_PATH} from './runtimePaths';
-import {addDay,isoDay,formatTime,monday} from './studioUtils';
-import './studio.css';
+import {monday} from './studioUtils';
+import {PortalAgenda,PortalHero,PortalWeekNav,usePlannerClock} from './PortalPlanner';
+import type {PortalLesson} from './portalPlannerUtils';
+
 export type PublishedEntry={id:string;title:string;start:string;end:string;teacherNames:string[];subject:string|null;roomNames:string[];batchNames:string[];branch:string;status:string;type:string};
 export type PublishedSnapshot={id?:string;organization:string;batch?:string;branch?:string;teacher?:string;version:string;weekStart:string;publishedAt:string;entries:PublishedEntry[]};
 type Stored={snapshot:PublishedSnapshot;at:string};
@@ -17,30 +19,33 @@ async function cache(mode:'readonly'|'readwrite',key:string,value?:Stored|null){
  });
 }
 export function PublishedSchedule({scope,slug,token,o,week}:{scope:'public'|'teacher';slug?:string;token?:string;o?:string;week?:string}){
- const [selectedWeek,setSelectedWeek]=useState(week??''),[snapshot,setSnapshot]=useState<PublishedSnapshot|null>(null),[offlineAt,setOfflineAt]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(true),[todayOnly,setTodayOnly]=useState(false);
+ const [selectedWeek,setSelectedWeek]=useState(week??''),[snapshot,setSnapshot]=useState<PublishedSnapshot|null>(null),[offlineAt,setOfflineAt]=useState(''),[checkedAt,setCheckedAt]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+ const now=usePlannerClock();
  const guard=useRef(0);const cacheKey=`${APP_BASE_PATH==='/'?'':APP_BASE_PATH+':'}${slug??''}:${token??''}:${selectedWeek||'latest'}`;
  useEffect(()=>{
-  const id=++guard.current;let cancelled=false;setSnapshot(null);setError('');setOfflineAt('');setLoading(true);
+  const id=++guard.current;let cancelled=false;let request=0;setSnapshot(null);setError('');setOfflineAt('');setCheckedAt('');setLoading(true);
   const fetchData=async()=>{
-   if(scope==='public'&&!navigator.onLine){try{const saved=await cache('readonly',cacheKey);if(cancelled||guard.current!==id)return;if(saved){setSnapshot(saved.snapshot);setError('');setOfflineAt(saved.at);}else setError('Offline. No published timetable has been downloaded on this device.');}catch{if(!cancelled)setError('Offline timetable unavailable.');}finally{if(!cancelled)setLoading(false)}return;}
-   if(scope==='teacher'&&!navigator.onLine){if(!cancelled){setSnapshot(null);setError('A connection is required to verify your teacher account and fetch your timetable.');setLoading(false)}return;}
+   const seq=++request;
+   const valid=()=>!cancelled&&guard.current===id&&seq===request;
+   if(scope==='public'&&!navigator.onLine){try{const saved=await cache('readonly',cacheKey);if(!valid())return;if(saved){setSnapshot(saved.snapshot);setError('');setOfflineAt(saved.at);setCheckedAt('')}else {setSnapshot(null);setOfflineAt('');setCheckedAt('');setError('Offline. No published timetable has been downloaded on this device.')}}catch{if(valid()){setSnapshot(null);setError('Offline timetable unavailable.')}}finally{if(valid())setLoading(false)}return;}
+   if(scope==='teacher'&&!navigator.onLine){if(valid()){setSnapshot(null);setCheckedAt('');setError('A connection is required to verify your teacher account and fetch your timetable.');setLoading(false)}return;}
    try{
     const data=scope==='public'?await rpc<PublishedSnapshot|null>('cp_public_schedule',{slug,token,w:selectedWeek||null}):await rpc<PublishedSnapshot|null>('cp_teacher_schedule',{o,w:selectedWeek||null});
-    if(cancelled||guard.current!==id)return;
+    if(!valid())return;
     if(!data){setSnapshot(null);setError(scope==='public'?'This link is inactive or no timetable has been published for the selected week.':'No published timetable or teacher account mapping was found.');if(scope==='public')void cache('readwrite',cacheKey,null).catch(()=>{});}
-    else{setSnapshot(data);setError('');if(scope==='public')void cache('readwrite',cacheKey,{snapshot:data,at:new Date().toISOString()}).catch(()=>{});}
+    else{setSnapshot(data);setError('');const at=new Date().toISOString();setCheckedAt(at);if(scope==='public')void cache('readwrite',cacheKey,{snapshot:data,at}).catch(()=>{});}
     setOfflineAt('');
-   }catch(e){if(!cancelled&&guard.current===id){setSnapshot(null);setError('Unable to load the published timetable. '+String(e));setOfflineAt('');}}finally{if(!cancelled&&guard.current===id)setLoading(false);}
+   }catch(e){if(valid()){setSnapshot(null);setError('Unable to load the published timetable. '+String(e));setOfflineAt('');setCheckedAt('')}}finally{if(valid())setLoading(false)}
   };
   void fetchData();const timer=setInterval(()=>void fetchData(),30000);window.addEventListener('online',fetchData);window.addEventListener('offline',fetchData);return()=>{cancelled=true;clearInterval(timer);window.removeEventListener('online',fetchData);window.removeEventListener('offline',fetchData)};
  },[scope,slug,token,o,selectedWeek,cacheKey]);
  const share=async()=>{if(navigator.share){try{await navigator.share({title:'Published timetable',url:location.href})}catch{}}else if(navigator.clipboard){try{await navigator.clipboard.writeText(location.href);alert('Link copied')}catch{alert('Copy the timetable address from your browser.')}}};
  const start=snapshot?.weekStart??(selectedWeek||monday());
- const today=isoDay(new Date().toISOString());const days=Array.from({length:7},(_,i)=>addDay(start,i));
- return <main className={scope==='public'?'public-schedule':'teacher-schedule'} style={scope==='public'?{maxWidth:1100,margin:'0 auto',padding:'24px 16px'}:undefined}><section>
- <div className="page-head"><div><small>ChronoPlan · Published timetable</small><h1>{snapshot?.organization??(scope==='public'?'Student timetable':'My timetable')}</h1><p>{snapshot?.batch||snapshot?.teacher||'Weekly academic schedule'} {snapshot?.branch&&'· '+snapshot.branch}</p></div><div className="toolbar">{scope==='public'&&<button className="secondary" onClick={()=>void share()}><Share2 size={16}/> Share</button>}{snapshot&&<button onClick={()=>window.print()}><Printer size={16}/> Print / PDF</button>}</div></div>
- <div className="card toolbar"><CalendarDays size={18}/><label>Week start<input type="date" value={selectedWeek} onChange={e=>setSelectedWeek(e.target.value)}/></label><button className="secondary" onClick={()=>setSelectedWeek('')}>Current week</button>{snapshot&&<button className="secondary" onClick={()=>setTodayOnly(x=>!x)}>{todayOnly?'Show week':'Today only'}</button>}{snapshot&&<span>Week of {snapshot.weekStart} · Published {new Date(snapshot.publishedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}</span>}</div>
- {offlineAt&&<div className="card" role="status"><WifiOff size={18}/> Offline copy saved {new Date(offlineAt).toLocaleString('en-IN')}. It may no longer reflect the latest timetable or link status; reconnect to refresh.</div>}
- {loading&&!snapshot?<div className="card empty">Loading timetable…</div>:error?<div className="card empty" role="status">{error}</div>:snapshot&&<div className="week-grid">{todayOnly&&!days.includes(today)&&<p className="empty">Today is outside this published week.</p>}{days.filter(day=>!todayOnly||day===today).map(day=><div className="day" key={day}><div className="day-head"><strong>{new Date(day+'T12:00Z').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})}</strong></div>{snapshot.entries.filter(e=>isoDay(e.start)===day).sort((a,b)=>a.start.localeCompare(b.start)).map(e=><div className={'session'+(e.status==='cancelled'?' cancelled':'')} key={e.id}><small>{formatTime(e.start)} – {formatTime(e.end)}</small><strong>{e.subject??e.title}</strong><span>{e.type} · {e.branch}</span>{scope==='teacher'&&<span>{e.batchNames.join(', ')}</span>}<span>{e.teacherNames.join(', ')}</span>{!!e.roomNames.length&&<span>Room: {e.roomNames.join(', ')}</span>}{e.status==='cancelled'&&<strong>Cancelled</strong>}</div>)}{!snapshot.entries.some(e=>isoDay(e.start)===day)&&<p className="muted">No classes</p>}</div>)}</div>}
- </section></main>
+ const lessons:PortalLesson[]=(snapshot?.entries??[]).map(e=>({id:e.id,title:e.title,subject:e.subject,start:e.start,end:e.end,status:e.status,type:e.type,detail:[e.branch,scope==='teacher'?e.batchNames.join(', '):'',e.teacherNames.join(', '),e.roomNames.length?'Room: '+e.roomNames.join(', '):'']}));
+ return <main className={'portal-scope '+(scope==='public'?'public-schedule':'teacher-schedule')}>
+  <PortalHero title={snapshot?.organization??(scope==='public'?'Student timetable':'My timetable')} subtitle={[snapshot?.batch||snapshot?.teacher||'Weekly academic schedule',snapshot?.branch].filter(Boolean).join(' · ')} entries={lessons} now={now} stale={!!offlineAt} available={!!snapshot}>{scope==='public'&&<button className="secondary" onClick={()=>void share()}><Share2 size={16}/> Share</button>}{snapshot&&<button onClick={()=>window.print()}><Printer size={16}/> Print / PDF</button>}</PortalHero>
+  <PortalWeekNav value={selectedWeek||start} weekStart={start} onWeek={setSelectedWeek} onCurrent={()=>setSelectedWeek('')} currentLabel="Current week" meta={snapshot?<><strong>Week of {snapshot.weekStart} · Published {new Date(snapshot.publishedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}</strong>{checkedAt&&!offlineAt&&<span>Last checked {new Date(checkedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} (IST)</span>}</>:'Only the approved, published timetable is displayed.'}/>
+  {offlineAt&&<div className="portal-alert portal-alert-stale" role="status"><WifiOff size={18}/><span>Offline copy saved {new Date(offlineAt).toLocaleString('en-IN')}. It may no longer reflect the latest timetable or link status; reconnect to refresh.</span></div>}
+  {loading&&!snapshot?<div className="portal-card empty">Loading timetable…</div>:error?<div className="portal-card empty" role="status">{error}</div>:snapshot&&<PortalAgenda weekStart={snapshot.weekStart} entries={lessons} now={now}/>}
+ </main>
 }

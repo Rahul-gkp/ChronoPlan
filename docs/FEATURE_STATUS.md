@@ -40,3 +40,9 @@ Resume the same project. Do not replace the validated database or overwrite publ
 ## Verified hosted staging update
 
 A dedicated fictional-data staging instance was verified with 12 application migrations plus a stage-only marker. 39 real Auth/PostgREST/RLS assertions and 36 local CP-SAT→live staging assertions passed. Owner, linked teacher and scoped public guest actual Chromium routes passed; temporary public token revoked. Gateway 401/403/503 checks verified, hosted Python scheduler endpoint still not configured. See STAGING_LIVE_RESULTS.md. Earlier statements of unverified hosted database/browser scope above describe the original checkpoint, not the current result.
+
+## Responsive UI redesign
+- Reference-inspired icon rail, responsive navigation, original illustrated academic hero, pastel data-derived cards, editorial headings and contextual quick actions on the Overview. Existing role checks and API contracts are unchanged.
+- Daily Academic Planner (default), day selection, exact time-ordered lesson cards and mobile filters. Weekly matrix, teacher/room/exam views, draft functions and print/Excel export remain available.
+- Master data, imports, academic operations, calendar, reports, settings, notifications, membership, teacher and public student interfaces have responsive presentation updates.
+- This redesign is frontend-only: it does not deploy the Python scheduler, weaken validation or complete the advanced generation, substitutions, import history, QR/PIN, kiosk, offline-private, or commercial features listed above. The public/student and teacher routes still require the appropriate published schedule/token or linked account.

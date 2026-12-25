@@ -62,11 +62,11 @@ test('mocked login, create independent workspace, open draft studio and master s
   await page.getByRole('heading',{name:'Set up your organisation'}).waitFor();
   await page.getByRole('button',{name:'Master data',exact:true}).first().click();
   await page.getByRole('heading',{name:'Master data'}).waitFor();
-  await page.getByRole('button',{name:'Add branches'}).click();
+  await page.getByRole('button',{name:'Add branches'}).first().click();
   await page.getByLabel('Name',{exact:true}).fill('Test main');
   await page.getByLabel('Code',{exact:true}).fill('MAIN');
   await page.getByRole('button',{name:'Save record'}).click();
-  await page.getByRole('cell',{name:'Test main',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Edit Test main',exact:true}).waitFor();
   await page.getByRole('button',{name:'Timetable Studio',exact:true}).first().click();
   await page.getByRole('heading',{name:'Timetable Studio'}).waitFor();
   assert.deepEqual(errors,[]);
@@ -114,7 +114,8 @@ function createStageFixture(){
    if(path==='/rest/v1/rpc/cp_member_role'){assert.equal(b.o,orgId);return json(kind==='teacher'?'teacher':'owner')}
    if(path==='/rest/v1/rpc/cp_teacher_portal'){
     assert.equal(kind,'teacher');assert.equal(b.o,orgId);
-    return json({teacher:'Fixture teacher',teacherId:ids.teacher,weekStart:b.w||week,entries:[],leaves:[]});
+    const w=b.w||week;
+    return json({teacher:'Fixture teacher',teacherId:ids.teacher,weekStart:w,entries:[{id:ids.generated,title:'Teacher fixture class',subject:'Fixture Physics',start:w+'T02:30:00Z',end:w+'T03:50:00Z',status:'scheduled',branch:'Fixture branch',batches:['Fixture cohort'],rooms:[],actual:null}],leaves:[]});
    }
    if(path==='/rest/v1/rpc/cp_create_draft'){
     assert.equal(kind,'owner');assert.equal(b.o,orgId);assert.equal(b.w,week);assert.equal(version,null);
@@ -223,10 +224,19 @@ test('mocked stage: create draft, edit, generate/apply, review/approve/publish, 
   const guest=await openStageMock(browser,stage,'public');
   await guest.page.goto(url+'?week='+week);
   await guest.page.getByRole('heading',{name:org.name,exact:true}).waitFor();
-  assert.equal(await guest.page.locator('.session').count(),2);
+  await guest.page.getByRole('button',{name:'Week',exact:true}).click();
+  assert.equal(await guest.page.locator('.portal-screen-agenda .portal-event').count(),2);
   assert.ok((await guest.page.locator('body').innerText()).includes('Fixture teacher'));
   assert.ok(!(await guest.page.locator('body').innerText()).includes(privateContact));
   assert.equal(await guest.page.locator('input[type=password]').count(),0);
+  for(const width of [390,360]){
+   await guest.page.setViewportSize({width,height:844});
+   const x=await guest.page.evaluate(()=>[document.documentElement.clientWidth,document.documentElement.scrollWidth]);assert.equal(x[0],x[1],'Public week overflow at '+width);
+   await guest.page.getByRole('button',{name:'Day',exact:true}).click();
+   await guest.page.locator('.portal-day-tab').first().click();
+   assert.equal(await guest.page.locator('.portal-screen-agenda .portal-event').count(),1);
+   await guest.page.getByRole('button',{name:'Week',exact:true}).click();
+  }
   assert.deepEqual(guest.errors,[]);assert.deepEqual(guest.routeErrors,[]);
   await guest.ctx.close();
  }finally{await browser.close()}
@@ -240,6 +250,14 @@ test('mocked linked teacher role never opens editor queries or admin navigation'
   await t.page.getByText(/Fixture teacher · Published schedule/).first().waitFor();
   for(const nav of ['Master data','Timetable Studio','Settings','Members & roles'])assert.equal(await t.page.getByRole('button',{name:nav,exact:true}).count(),0);
   assert.ok(t.paths.some(x=>x.path==='/rest/v1/rpc/cp_teacher_portal'));
+  for(const width of [390,360]){
+   await t.page.setViewportSize({width,height:844});
+   await t.page.locator('.portal-day-tab').first().click();
+   assert.equal(await t.page.locator('.portal-screen-agenda .portal-event').count(),1);
+   assert.ok(await t.page.getByRole('button',{name:'Report status',exact:true}).isVisible());
+   assert.ok(await t.page.getByRole('heading',{name:'Request leave',exact:true}).isVisible());
+   const x=await t.page.evaluate(()=>[document.documentElement.clientWidth,document.documentElement.scrollWidth]);assert.equal(x[0],x[1],'Teacher portal overflow at '+width);
+  }
   assert.deepEqual(t.routeErrors,[]);assert.deepEqual(t.errors,[]);
   await t.ctx.close();
  }finally{await browser.close()}
