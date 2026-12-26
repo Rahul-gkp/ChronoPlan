@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState,type CSSProperties} from 'react';
-import {Activity,ArrowRight,BarChart3,Bell,BookOpen,CalendarDays,CalendarRange,CalendarClock,CheckCircle2,Clock3,DoorOpen,Layers3,MapPin,Users,UserCheck,UserMinus,TriangleAlert,Plus,SlidersHorizontal} from 'lucide-react';
+import {Activity,ArrowRight,BarChart3,Bell,BookOpen,CalendarDays,CalendarRange,CalendarPlus,CalendarClock,CheckCircle2,Clock3,DoorOpen,Layers3,MapPin,Users,UserCheck,UserMinus,TriangleAlert,Plus,SlidersHorizontal} from 'lucide-react';
 import type {Master} from './api';
 import CampusHero from './CampusHero';
 import {utcFromLocal} from './studioUtils';
@@ -22,7 +22,7 @@ export function summarize(entries:Session[],now:number){
    cancelled:entries.length-live.length};
 }
 function timeLabel(value:string,zone:string){return new Intl.DateTimeFormat('en-IN',{timeZone:zone,hour:'numeric',minute:'2-digit',hour12:true}).format(new Date(value))}
-export default function Dashboard({data,versions,go,manager}:{data:Master;versions:ScheduleVersion[];go:(route:string)=>void;manager:boolean}){
+export default function Dashboard({data,versions,go,manager,onGenerateNext}:{data:Master;versions:ScheduleVersion[];go:(route:string)=>void;manager:boolean;onGenerateNext?:()=>void}){
  const zone=data.timezone||'Asia/Kolkata';
  const [day,setDay]=useState(()=>dayInZone(new Date(),zone)),[branch,setBranch]=useState(''),[teacher,setTeacher]=useState(''),[course,setCourse]=useState(''),[batch,setBatch]=useState('');
  const [versionId,setVersionId]=useState('');
@@ -52,9 +52,9 @@ export default function Dashboard({data,versions,go,manager}:{data:Master;versio
  const next=daily.find(e=>e.status==='scheduled'&&e.actualStatus!=='confirmed_completed'&&Date.parse(e.start)>now);
  const nextLabel=next?(next.title||findName(data.subjects,next.subjectId?[next.subjectId]:[])||'Session'):'No upcoming class';
  const activeFilters=[branch,course,batch,teacher,versionId].filter(Boolean).length;
- const quickLinks=[{label:'Generate week',detail:'Prepare and review a staged draft',route:'staged',icon:CalendarRange,tone:'violet'},{label:'Create / edit classes',detail:'Open the Timetable Studio',route:'studio',icon:Plus,tone:'blue'},{label:'Resolve conflicts',detail:'Validate and repair draft in Studio',route:'studio',icon:TriangleAlert,tone:'amber'},{label:'Academic calendar',detail:'Review events and holidays',route:'calendar',icon:CalendarDays,tone:'blue'},{label:'Academic operations',detail:'Manage academic activities',route:'operations',icon:Activity,tone:'amber'},{label:'Reports',detail:'Review workload and coverage',route:'reports',icon:BarChart3,tone:'green'}];
+ const quickLinks=[{label:'Advanced staged generation',detail:'Fine-tune branch passes and review proposals',route:'staged',icon:CalendarRange,tone:'violet'},{label:'Create / edit classes',detail:'Open the Timetable Studio',route:'studio',icon:Plus,tone:'blue'},{label:'Resolve conflicts',detail:'Validate and repair draft in Studio',route:'studio',icon:TriangleAlert,tone:'amber'},{label:'Academic calendar',detail:'Review events and holidays',route:'calendar',icon:CalendarDays,tone:'blue'},{label:'Academic operations',detail:'Manage academic activities',route:'operations',icon:Activity,tone:'amber'},{label:'Reports',detail:'Review workload and coverage',route:'reports',icon:BarChart3,tone:'green'}];
  return <section className="dashboard">
-  <div className="page-head dashboard-heading"><div><span className="eyebrow">ACADEMIC CONTROL CENTRE</span><h1>Overview</h1><p>Track your academic operations and plan the next timetable.</p></div><button onClick={()=>go('studio')}><Plus size={19}/> Open Timetable Studio</button></div>
+  <div className="page-head dashboard-heading"><div><span className="eyebrow">ACADEMIC CONTROL CENTRE</span><h1>Overview</h1><p>Track your academic operations and plan the next timetable.</p></div><div className="toolbar"><button onClick={onGenerateNext??(()=>go('weekly'))}><CalendarPlus size={19}/> Generate Next Week</button><button className="secondary" onClick={()=>go('studio')}><Plus size={19}/> Open Timetable Studio</button></div></div>
   <CampusHero zone={zone} branding={data.branding} version={currentVersion} planned={stats.planned} confirmed={stats.completed}/>
   <div className="dashboard-layout">
    <div className="dashboard-primary">

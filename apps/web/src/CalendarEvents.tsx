@@ -1,3 +1,4 @@
+import {roomDisplay,labeledRooms} from './roomDirectory';
 import {useEffect,useRef,useState} from 'react';
 import {CalendarDays,CalendarPlus,Clock3,Edit3,Info,Plus,Search,ShieldAlert,Trash2,X} from 'lucide-react';
 import {saveRow,removeRow,type Master,type Row} from './api';
@@ -16,7 +17,7 @@ export function eventScopes(e:AcademicEvent,m:Master){
  else list.push('All branches');
  for(const id of e.teacherIds??[])list.push(m.teachers.find(t=>t.id===id)?.name??'Unknown teacher');
  for(const id of e.batchIds??[])list.push(m.batches.find(b=>b.id===id)?.name??'Unknown batch');
- for(const id of e.roomIds??[])list.push(m.rooms.find(r=>r.id===id)?.name??'Unknown room');
+ for(const id of e.roomIds??[]){const room=m.rooms.find(r=>r.id===id);list.push(room?roomDisplay(room):'Unknown room')};
  return list;
 }
 export function calendarGroups(events:AcademicEvent[]){const groups=new Map<string,AcademicEvent[]>();for(const e of [...events].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start))){const key=dayKey(e.start);groups.set(key,[...(groups.get(key)??[]),e]);}return [...groups.values()];}
@@ -54,7 +55,7 @@ export default function CalendarEvents({o,m,report,refresh,readOnly=false}:{o:st
     <label>Category<select value={form.category} onChange={e=>update('category',e.target.value)}>{categories.map(x=><option key={x} value={x}>{humanize(x)}</option>)}</select></label>
     <label>Start (IST)<input required type="datetime-local" value={form.starts_at} onChange={e=>update('starts_at',e.target.value)}/></label>
     <label>End (IST)<input required type="datetime-local" value={form.ends_at} onChange={e=>update('ends_at',e.target.value)}/></label>
-    {[{key:'branch_id',name:'Branch',options:m.branches},{key:'teacher_id',name:'Teacher',options:m.teachers},{key:'batch_id',name:'Batch',options:m.batches},{key:'room_id',name:'Room',options:m.rooms}].map(f=><label key={f.key}>{f.name}<select value={form[f.key]} onChange={e=>update(f.key,e.target.value)}><option value="">{f.key==='branch_id'?'All branches':'Any'}</option>{f.options.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>)}
+    {[{key:'branch_id',name:'Branch',options:m.branches},{key:'teacher_id',name:'Teacher',options:m.teachers},{key:'batch_id',name:'Batch',options:m.batches},{key:'room_id',name:'Room',options:labeledRooms(m.rooms)}].map(f=><label key={f.key}>{f.name}<select value={form[f.key]} onChange={e=>update(f.key,e.target.value)}><option value="">{f.key==='branch_id'?'All branches':'Any'}</option>{f.options.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>)}
     <label className="sec-switch sec-span"><input type="checkbox" checked={form.blocks_scheduling} onChange={e=>update('blocks_scheduling',e.target.checked)}/><span><strong>Blocks scheduling</strong><small>Turn off for informational dates that do not restrict lessons.</small></span></label>
     <div className="sec-callout"><Info size={17}/><p>With no resource selected, the selected branch or all branches are blocked. Otherwise the event blocks any selected resource in scope. Published timetables remain unchanged.</p></div>
     <div className="sec-actions"><button disabled={saving}>{saving?'Saving event…':'Save event'}</button><button className="secondary" type="button" disabled={saving} onClick={()=>setForm(null)}>Cancel</button></div>

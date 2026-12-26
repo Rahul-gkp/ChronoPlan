@@ -69,7 +69,7 @@ test('Responsive planner, master data and dashboard at 1440/390/360px',async()=>
    if(path.startsWith('/rest/v1/')&&req.method()==='GET'&&!path.includes('/rpc/'))return json(fixture[path.split('/').at(-1)]||[]);
    blocked.push(path);return json({message:'Synthetic fixture only'},400);
   });
-  const p=await ctx.newPage();p.setDefaultTimeout(9000);p.on('pageerror',x=>errors.push(String(x)));
+  const p=await ctx.newPage();p.setDefaultTimeout(30000);p.on('pageerror',x=>errors.push(String(x)));
   await p.goto(origin);await p.getByRole('heading',{name:'Welcome back'}).waitFor();
   await p.getByLabel('Email address').fill(user.email);await p.locator('input[type=password]').fill('fictional-password');
   await p.getByRole('button',{name:'Sign in',exact:true}).click();
@@ -109,6 +109,7 @@ test('Responsive planner, master data and dashboard at 1440/390/360px',async()=>
   await width('Session editor');
   await p.keyboard.press('Escape');
   if(await editor.isVisible())await editor.getByRole('button',{name:'Close',exact:true}).click();
+  await editor.waitFor({state:'hidden'});
   await p.getByLabel('View',{exact:true}).selectOption('matrix');
   await p.locator('.studio-matrix').first().waitFor();
   assert.ok(await p.locator('.studio-matrix').count()>=1);

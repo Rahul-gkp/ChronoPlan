@@ -1,3 +1,4 @@
+import {labeledRooms} from './roomDirectory';
 import type {Interval,Session,ScheduleVersion,Teacher,Room,SessionType} from '../../../packages/shared-types';
 import type {Master} from './api';
 import {addDay,isoDay,label,mins,names,overlaps,utcFromLocal,weekday} from './studioUtils';
@@ -115,7 +116,7 @@ export function actualState(e:Session,now:number,showActual=true):ActualState{
 export function dailyRows(m:Master,v:ScheduleVersion,day:string,branch:string,now:number,showActual:boolean){
  return v.entries.filter(e=>isoDay(e.start,m.timezone)===day&&(!branch||e.branchId===branch))
   .sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||a.id.localeCompare(b.id))
-  .map(e=>({id:e.id,title:e.title||label(m.sessionTypes,e.typeId),branch:label(m.branches,e.branchId),subject:label(m.subjects,e.subjectId),type:label(m.sessionTypes,e.typeId),batches:names(m.batches,e.batchIds),teachers:names(m.teachers,e.teacherIds),rooms:names(m.rooms,e.roomIds),from:preciseClock(e.start,m.timezone),to:preciseClock(e.end,m.timezone),state:actualState(e,now,showActual)}));
+  .map(e=>({id:e.id,title:e.title||label(m.sessionTypes,e.typeId),branch:label(m.branches,e.branchId),subject:label(m.subjects,e.subjectId),type:label(m.sessionTypes,e.typeId),batches:names(m.batches,e.batchIds),teachers:names(m.teachers,e.teacherIds),rooms:names(labeledRooms(m.rooms),e.roomIds),from:preciseClock(e.start,m.timezone),to:preciseClock(e.end,m.timezone),state:actualState(e,now,showActual)}));
 }
 export const dailyCounts=(rows:{state:ActualState}[])=>Object.fromEntries(actualStates.map(s=>[s,rows.filter(r=>r.state===s).length])) as Record<ActualState,number>;
 export const csvCell=(value:string|number)=>{const raw=String(value);const s=/^[\s\uFEFF]*[=+\-@]|^[\t\r\n]/.test(raw)?"'"+raw:raw;return '"'+s.replaceAll('"','""')+'"';};

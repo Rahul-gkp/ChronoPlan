@@ -1,3 +1,4 @@
+import {roomDisplay} from './roomDirectory';
 import type {Conflict,ScheduleVersion,Session} from '../../../packages/shared-types';
 import type {Master} from './api';
 import {rpc} from './api';
@@ -113,7 +114,7 @@ export function conflictAlternatives(e:Session,m:Master,v:ScheduleVersion):Alter
  }
  const strength=e.batchIds.reduce((n,id)=>n+(m.batches.find(b=>b.id===id)?.strength??0),0);
  for(const r of m.rooms.filter(r=>r.active&&r.branchId===e.branchId&&r.capacity>=strength&&!e.roomIds.includes(r.id))){
-  const changed={...e,roomIds:[r.id]};if(timePass(changed,m,v))result.push({id:'room:'+r.id,kind:'room',label:'Use '+r.name,why:'Active room in the same branch with capacity for '+strength+' students; locally screened for overlap.',entry:changed});
+  const changed={...e,roomIds:[r.id]};if(timePass(changed,m,v))result.push({id:'room:'+r.id,kind:'room',label:'Use '+roomDisplay(r),why:'Active room in the same branch with capacity for '+strength+' students; locally screened for overlap.',entry:changed});
  }
  for(const day of Array.from({length:7},(_,i)=>addDay(v.weekStart,i)))for(const slot of m.slots.filter(s=>s.branchId===e.branchId&&s.days.includes(weekday(day) as never))){
   const move=moveEntry(e,day,slot.startTime.slice(0,5),m.timezone);

@@ -151,3 +151,23 @@
 .master-view .master-confirm-actions>button{border-radius:12px;min-height:44px}
 .master-view .master-state-reminder{margin-top:8px}
 @media(max-width:760px){.master-view .master-status-filter>button{flex:1 1 auto;min-height:44px}.master-view .master-confirm-actions>button{flex:1 1 auto}.master-view .master-mobile-edit svg{display:none}}
+
+/* V8 branch/building room directory: dense desktop groups, clear phone headers. */
+.master-view .room-directory-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:13px 0;}
+.master-view .room-directory-filters label,.master-view .room-setup-fields label{display:grid;gap:5px;font-size:12px;font-weight:650;min-width:0}
+.master-view .room-directory-filters select,.master-view .room-setup-fields input,.master-view .room-setup-fields select{max-width:100%;min-width:0;min-height:42px}
+.master-view .room-setup{grid-column:1/-1}.master-view .room-setup>button{min-height:40px}
+.master-view .room-setup-panel{padding:14px;margin-top:8px;background:var(--master-faint);border:1px solid var(--master-border);border-radius:14px}
+.master-view .room-setup-panel h3,.master-view .room-setup-preview h4{margin:0 0 6px;font-size:14px}
+.master-view .room-setup-panel p,.master-view .room-editor-note p{margin:5px 0 9px;font-size:12px;color:var(--master-muted)}
+.master-view .room-setup-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.master-view .room-setup-fields small{font-size:11px;font-weight:400;color:var(--master-muted);overflow-wrap:anywhere}
+.master-view .room-setup-actions{grid-column:1/-1;display:flex;justify-content:flex-end}
+.master-view .room-setup-preview{margin-top:13px;padding-top:10px;border-top:1px solid var(--master-border)}
+.master-view .room-setup-preview ul{max-height:250px;overflow:auto;margin:0 0 8px;padding:0;list-style:none}
+.master-view .room-setup-preview li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:8px;padding:8px 3px;border-bottom:1px solid var(--master-border);font-size:12px;overflow-wrap:anywhere}
+.master-view .room-setup-preview p{display:flex;align-items:flex-start;gap:4px}
+.master-view .room-group-heading th{background:var(--master-faint);font-weight:700;color:var(--master-ink);text-align:left}
+.master-view .room-mobile-group{font-size:12px;margin:6px 1px 0;color:var(--master-muted)}
+.master-view .room-editor-note{grid-column:1/-1}
+@media(max-width:760px){.master-view .room-setup-fields,.master-view .room-directory-filters{grid-template-columns:minmax(0,1fr)}.master-view .room-setup-fields input,.master-view .room-setup-fields select,.master-view .room-directory-filters select{font-size:16px;min-height:44px}.master-view .room-setup-actions button,.master-view .room-setup-preview>button{width:100%;min-height:44px}}

@@ -1,3 +1,4 @@
+import {labeledRooms} from './roomDirectory';
 import type {Master} from './api';
 import type {ScheduleVersion,Session,SessionType,Teacher} from '../../../packages/shared-types';
 import {addDay,isoDay,localTime,label,names,utcFromLocal,weekday} from './studioUtils';
@@ -85,7 +86,7 @@ export function examStatus(e:Session):string{
 export function examRow(m:Master,e:Session){
  return [isoDay(e.start,m.timezone),localTime(e.start,m.timezone).slice(11),localTime(e.end,m.timezone).slice(11),e.title,
   label(m.sessionTypes,e.typeId),label(m.branches,e.branchId),label(m.subjects,e.subjectId),names(m.batches,e.batchIds),
-  names(m.rooms,e.roomIds),names(m.teachers,e.teacherIds),examStatus(e)];
+  names(labeledRooms(m.rooms),e.roomIds),names(m.teachers,e.teacherIds),examStatus(e)];
 }
 export function invigilationRows(m:Master,entries:Session[]){
  return entries.flatMap(e=>(e.teacherIds.length?uniqueIds(e.teacherIds):['']).map(id=>({exam:e,teacherId:id,teacher:id?label(m.teachers,id):'Unassigned'})))

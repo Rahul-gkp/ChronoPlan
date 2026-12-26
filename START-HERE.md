@@ -1,22 +1,14 @@
-# Start here — ChronoPlan V7.0 Ultra Main Edition: Customization Update
+# Start here — ChronoPlan V8.0 Ultra: Main Edition (Python + OR-Tools CP-SAT)
 
-Uses the existing independent Python/OR-Tools scheduling service and durable authenticated Supabase Edge gateway. The solver implementation is retained; the shared staged controller orchestrates branch jobs.
+This is a release candidate source branch, not the live website. The [V7 production site](https://rahul-gkp.github.io/ChronoPlan/) is unchanged. Do not merge or dispatch production Pages before the operator approves the release and a staged database verification is complete.
 
-This is the new customization update candidate, based on the V7 Main Edition already live. It has not been pushed or deployed. Do not overwrite the live website until verification and owner approval. See [customization deployment guide](docs/V7_CUSTOMIZATION_DEPLOYMENT.md) and [operator guide](docs/V7_CUSTOMIZATION_USER_GUIDE.md).
+## V8 setup
 
-## Quick setup
+1. Read [V8 Smart Scheduler guide](docs/V8_SMART_SCHEDULER.md), then use an independent Supabase test project or a reviewed schema-only clone. Do not test new features on real schedules.
+2. For the existing shared V7 project, 035 already exists; verify its recorded migration and apply only new V8 migrations 036 onward in ascending order. Fresh projects apply every present numbered migration once. Both repositories contain identical common database migrations.
+3. The Main gateway is `scheduler-proxy`; the separate native gateway is `logic-scheduler-proxy`. Never replace the Main gateway with Logic, never change Main's URL or existing Auth redirect entries, and never run two weekly engines on the same organisation/week. A fresh Logic installation needs the isolated endpoint and 035 for shared-mode V8 automation.
+4. Configure only your own public Vite project URL and anon/publishable key in `apps/web/.env.local`; server credentials remain server-only. For shared-mode Logic use `VITE_SCHEDULER_FUNCTION=logic-scheduler-proxy`.
+5. Run `npm --prefix apps/web ci`, then `npm --prefix apps/web run dev` or `npm --prefix apps/web run build`. Run the verification workflow and the fixture-only tests.
+6. Test room setup, next-week generation, manager review, one-engine scheduled draft generation and publishing with fictional records. Cron remains disabled until a separately reviewed configuration is applied. Never assume the app or a draft is ready based only on a solver success status.
 
-1. Extract into a new folder. Read [V7 deployment guide](docs/V7_DEPLOYMENT.md) and [new feature and user guide](docs/V7_FEATURES.md).
-2. Create a new dedicated Supabase test project. Apply all 25 included migrations in ascending order, once, using the SQL editor or a reviewed CLI workflow. For the currently live V7 schema, only the three new migrations 032, 033 and 034 are needed after verifying recorded prior migrations; test on a copy first.
-3. Deploy the proper scheduler-proxy Edge Function for this edition and the new teacher-access Edge Function. Do not mix the Logic and Main gateways in one live project. Configure optional push and cron only if you choose.
-4. Copy `apps/web/.env.example` to `apps/web/.env.local` and supply your own public project URL/anon or publishable key. Never place server secrets in Vite.
-5. Install Node 22+ and run:
-   ```
-   npm --prefix apps/web ci
-   npm --prefix apps/web run dev
-   ```
-6. Sign in, create an independent fictional organisation and verify multi-stage generation, exams, staff, backups and public sharing before migrating real records.
-
-The portable build deliberately has no project keys. Rebuild with your own public variables for actual hosting. Included source, migrations, tests and verification logs support rehosting. No real teacher/student records, tokens or private credentials are included.
-
-See [test results](docs/V7_TEST_RESULTS.md), [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md), [V7 features](docs/V7_FEATURES.md) and the module guides before deploying.
+Retained V7 documentation: [features](docs/V7_FEATURES.md), [administrator guide](docs/ADMIN_GUIDE.md), [teacher guide](docs/TEACHER_GUIDE.md), [customization guide](docs/V7_CUSTOMIZATION_USER_GUIDE.md), and [development progress](PROJECT_PROGRESS.md).
