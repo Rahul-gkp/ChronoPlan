@@ -520,3 +520,9 @@
 .recent-generation-jobs>button{font-size:11px;min-height:35px;padding:6px 9px}
 .draft-change-dialog .page-head>div{flex:1 1 auto;min-width:0}
 .draft-change-dialog .page-head>button{width:auto!important;flex:0 0 44px;min-width:44px;min-height:44px}
+
+/* V6 mobile one-tap change proposals, using the existing atomic review screen. */
+.planner-mobile-adjust{display:none}
+@media(max-width:700px){.planner-mobile-adjust{display:block;margin-top:.4rem}.planner-mobile-adjust label{display:flex;align-items:center;gap:.6rem;font-size:.8rem}.planner-mobile-adjust select{min-height:44px;flex:1;min-width:0}}
+
+.ops-quick-substitution{scroll-margin-top:90px}.ops-quick-substitution:focus{outline:2px solid #6372d9;outline-offset:3px}.ops-best-match{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-top:1rem;flex-wrap:wrap}.ops-best-match p{margin:0;flex:1;min-width:12rem}@media(max-width:700px){.ops-best-match{align-items:stretch;flex-direction:column}.ops-best-match button{min-height:44px}}
