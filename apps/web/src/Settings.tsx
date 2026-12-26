@@ -3,6 +3,7 @@ import {Building2,Clock3,Copy,ExternalLink,Globe2,Info,Link2,Save,Search,Setting
 import type {Master,Org} from './api';
 import {rpc,saveRow} from './api';
 import {urlInApp} from './runtimePaths';
+import MasterLinkPanel from './MasterLinkPanel';
 import {EmptyState,humanize,Metric,PanelHeader,Pill,SectionHero} from './secondary-ui';
 
 export default function Settings({o,org,data,refresh,report,role}:{o:string;org:Org;data:Master;refresh:()=>Promise<void>;report:(s:string)=>void;role:string}) {
@@ -28,5 +29,6 @@ export default function Settings({o,org,data,refresh,report,role}:{o:string;org:
    {!!data.batches.length&&<div className="sec-filter-line"><div className="sec-search"><Search size={17} aria-hidden="true"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search batches or branches…" aria-label="Search public batch links"/></div><Pill tone="neutral">{filtered.length} {filtered.length===1?'batch':'batches'} shown</Pill></div>}
    {linkState==='loading'?<EmptyState icon={Link2} title="Loading public links…" description="Checking saved link settings for this organisation."/>:linkState==='error'?<EmptyState icon={ShieldCheck} title="Link status unavailable" description="Saved public links could not be verified. Retry before making a change." action={<button className="secondary" onClick={()=>setReload(n=>n+1)}>Retry</button>}/>:!filtered.length?<EmptyState icon={Link2} title={data.batches.length?'No matching batches':'No batches yet'} description={data.batches.length?'Try another batch code, name or branch.':'Add a batch to create its timetable link.'}/>:<div className="sec-link-list">{filtered.map(b=>{const token=links[b.id],isBusy=busy===b.id;return <article className="sec-link-row" key={b.id}><div className="sec-link-top"><div><strong>{b.name}</strong><small>{b.code} · {data.branches.find(x=>x.id===b.branchId)?.name??'Unknown branch'}</small></div><Pill tone={token?'mint':'neutral'}>{token?'Enabled':'Disabled'}</Pill></div><div className="sec-actions"><button className="secondary" disabled={!!busy} onClick={()=>void toggle(b.id,true)}><Link2 size={15}/> {isBusy?'Working…':token?'Get link':'Enable / get link'}</button><button className="secondary" disabled={!!busy||!token} onClick={()=>void toggle(b.id,false)}>Disable</button></div>{token&&<div className="sec-link-url"><input className="sec-url-input" readOnly aria-label={b.name+' public link'} value={publicUrl(token)}/><button className="sec-icon-button" aria-label={'Copy '+b.name+' public link'} onClick={()=>void copy(publicUrl(token))}><Copy size={17}/></button><a href={publicUrl(token)} target="_blank" rel="noreferrer"><ExternalLink size={15}/> Open</a></div>}</article>})}</div>}
   </div>}
+  {manager&&<MasterLinkPanel key={o} o={o} slug={org.slug} report={report}/>}
  </section>;
 }
