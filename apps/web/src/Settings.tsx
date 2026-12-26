@@ -3,6 +3,7 @@ import {Building2,Clock3,Copy,ExternalLink,Globe2,Info,Link2,Save,Search,Setting
 import type {Master,Org} from './api';
 import {rpc,saveRow} from './api';
 import {urlInApp} from './runtimePaths';
+import SchedulerHealthPanel from './SchedulerHealthPanel';
 import MasterLinkPanel from './MasterLinkPanel';
 import {EmptyState,humanize,Metric,PanelHeader,Pill,SectionHero} from './secondary-ui';
 
@@ -24,6 +25,7 @@ export default function Settings({o,org,data,refresh,report,role}:{o:string;org:
    <div className="sec-panel"><PanelHeader title={org.name} description="Your organisation details and workspace access." icon={Building2}/><dl className="sec-details"><div><dt>Workspace code</dt><dd><code>{org.slug}</code></dd></div><div><dt>Timezone</dt><dd><Clock3 size={14}/> {data.timezone}</dd></div><div><dt>Your role</dt><dd><Pill>{humanize(role)}</Pill></dd></div><div><dt>Access</dt><dd>{manager?'Manage settings':'Read only'}</dd></div></dl><div className="sec-callout"><ShieldCheck size={17}/><p>Changes apply to this organisation only. Your assigned role determines the available actions.</p></div></div>
    <div className="sec-panel"><PanelHeader title="Scheduling preferences" description="Configure how new resource-blocking sessions are validated." icon={Settings2}/><label className="sec-switch"><input type="checkbox" checked={requireRoom} disabled={!manager||!!busy} onChange={e=>setRequireRoom(e.target.checked)}/><span><strong>Require classroom allocation</strong><small>New schedules must provide classrooms for resource-blocking sessions when enabled.</small></span></label><div className="sec-callout" style={{marginTop:12}}><Info size={17}/><p>{requireRoom!==data.roomsRequired?'You have unsaved changes.':'The current setting is saved.'} Existing published timetables are not rewritten.</p></div><div className="sec-actions" style={{marginTop:14}}><button disabled={!manager||!!busy||requireRoom===data.roomsRequired} onClick={()=>void save()}><Save size={16}/> {busy==='settings'?'Saving…':'Save scheduling settings'}</button></div></div>
   </div>
+  {manager&&<SchedulerHealthPanel o={o}/>}
   {manager&&<div className="sec-panel"><PanelHeader title="Public batch links" description="Enable an unlisted timetable link for a batch. Only published student-visible information can appear." icon={Link2} actions={<Pill tone="neutral">{linkState==='ready'?activeLinks+' enabled':'Status pending'}</Pill>}/>
    <div className="sec-callout" style={{marginBottom:16}}><Info size={17}/><p>Anyone with an enabled link can view the published timetable until it is disabled. Unpublished drafts and private contact details are never shared.</p></div>
    {!!data.batches.length&&<div className="sec-filter-line"><div className="sec-search"><Search size={17} aria-hidden="true"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search batches or branches…" aria-label="Search public batch links"/></div><Pill tone="neutral">{filtered.length} {filtered.length===1?'batch':'batches'} shown</Pill></div>}

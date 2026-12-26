@@ -5,14 +5,20 @@ import {createRequire} from 'node:module';
 import {randomUUID} from 'node:crypto';
 const require=createRequire(new URL('../../apps/web/package.json',import.meta.url));
 const ts=require('typescript');
+const compile=source=>ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
+const remoteModule=compile(readFileSync(new URL('../../supabase/functions/scheduler-proxy/remote.ts',import.meta.url),'utf8'));
+assert.ok(!remoteModule.diagnostics?.some(d=>d.category===ts.DiagnosticCategory.Error));
+const remoteModuleUrl='data:text/javascript;base64,'+Buffer.from(remoteModule.outputText).toString('base64');
 const source=readFileSync(new URL('../../supabase/functions/scheduler-proxy/index.ts',import.meta.url),'utf8')
+ .replace("'./remote.ts'",JSON.stringify(remoteModuleUrl))
  .replace("import {createClient} from 'npm:@supabase/supabase-js@2.121.0';","const createClient=globalThis.__cpMockClient;");
 const transpiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
 assert.ok(!transpiled.diagnostics?.some(d=>d.category===ts.DiagnosticCategory.Error));
 const o=randomUUID(),v=randomUUID(),j=randomUUID(),lease=randomUUID();
 const token='fixture-only-internal-token-not-a-real-secret-01';
 const env={SUPABASE_URL:'https://fixture.invalid',SUPABASE_ANON_KEY:'fixture-anon',SUPABASE_SERVICE_ROLE_KEY:'fixture-service-role-only-edge',SCHEDULER_URL:'https://fixture-worker.invalid',SCHEDULER_INTERNAL_TOKEN:token};
-let handler;const tasks=[],calls=[],outbound=[];let checks=0;
+let handler;const tasks=[],calls=[],outbound=[],healthChecks=[];let checks=0;
+let attempts=1,primaryReady=true,fallbackReady=true,throwPost=false;
 let stored={id:j,draftId:v,revision:0,status:'queued',progress:0,retryAt:null},storedReq=null;
 const pass=name=>{checks++;console.log('PASS',name)};
 globalThis.Deno={env:{get:k=>env[k]},serve:f=>{handler=f}};
@@ -26,7 +32,7 @@ globalThis.__cpMockClient=(_url,key,opts)=>{
    switch(name){
     case 'cp_editor':return {data:auth==='Bearer editor-fixture'&&args.o===o};
     case 'cp_scheduler_create':assert.ok(!admin);storedReq=args.payload;return {data:stored};
-    case 'cp_scheduler_claim':assert.ok(admin);return {data:{id:j,draftId:v,lease,request:storedReq}};
+    case 'cp_scheduler_claim':assert.ok(admin);return {data:{id:j,draftId:v,lease,request:storedReq,attempt:attempts}};
     case 'cp_scheduler_worker_update':assert.ok(admin);stored={...stored,status:args.phase,result:args.payload};return {data:true};
     case 'cp_scheduler_status':assert.ok(!admin);return {data:stored};
     case 'cp_scheduler_list':assert.ok(!admin);return {data:[{...stored,result:undefined}]};
@@ -37,10 +43,18 @@ globalThis.__cpMockClient=(_url,key,opts)=>{
   }};
 };
 globalThis.fetch=async (url,init)=>{
- assert.ok(String(url).startsWith(env.SCHEDULER_URL+'/v1/'));
+ const host=new URL(String(url)).origin;
+ assert.ok([env.SCHEDULER_URL,env.SCHEDULER_FALLBACK_URL].includes(host));
+ assert.equal(init.redirect,'error');
+ if(String(url).endsWith('/health')){
+  assert.equal(init.method,'GET');assert.equal(init.headers,undefined);healthChecks.push(host);
+  const ok=host===env.SCHEDULER_URL?primaryReady:fallbackReady;
+  return new Response(JSON.stringify({status:'ok',engine:'OR-Tools CP-SAT',mode:'durable',durableConfigured:true}),{status:ok?200:503});
+ }
  const req={url:String(url),method:init.method,headers:init.headers,body:init.body?JSON.parse(init.body):null};outbound.push(req);
  assert.equal(req.headers.Authorization,'Bearer '+token);
  assert.ok(!JSON.stringify(req).includes(env.SUPABASE_SERVICE_ROLE_KEY));
+ if(throwPost&&req.method==='POST'&&req.url.endsWith('/jobs'))throw Error('Ambiguous network failure');
  if(req.url.endsWith('/validate'))return new Response(JSON.stringify({conflicts:[]}),{status:200});
  return new Response(JSON.stringify({id:j,status:'queued'}),{status:202});
 };
@@ -84,4 +98,56 @@ assert.equal(outbound.at(-1).body.existing[0].title,'Existing session');pass('UI
 const list=await send('list',{draftId:v});assert.equal(list.body.length,1);pass('authorized draft job list');
 const cancelled=await send('cancel',undefined,{body:{jobId:j}});assert.equal(cancelled.body.status,'cancelled');
 await drain();assert.equal(outbound.at(-1).method,'DELETE');assert.equal(outbound.at(-1).headers['X-Scheduler-Lease'],lease);pass('durable cancellation followed by best-effort leased worker stop');
+
+env.SCHEDULER_FALLBACK_URL='https://fixture-local.invalid';
+assert.equal((await send('health',{}, {},null)).status,401);
+assert.equal((await send('health',{}, {},'outsider-fixture')).status,403);
+assert.equal(healthChecks.length,0);pass('health is tenant-editor authenticated, not a public proxy');
+primaryReady=false;
+let h=await send('health',{url:'https://attacker.invalid',token:'attacker'});
+assert.equal(h.status,200);assert.equal(h.body.selected,'fallback');
+assert.deepEqual(h.body.backends,[{id:'primary',state:'unavailable'},{id:'fallback',state:'ready'}]);
+assert.ok(!JSON.stringify(h.body).includes('fixture-local.invalid')&&!JSON.stringify(h.body).includes(token));
+pass('real health checks report redacted readiness; browser cannot set destination');
+stored={id:j,draftId:v,revision:0,status:'queued',progress:0,retryAt:null};
+let before=outbound.length;
+await send('generate',p);await drain();
+assert.equal(outbound.length,before+1);
+assert.equal(new URL(outbound.at(-1).url).origin,env.SCHEDULER_FALLBACK_URL);
+assert.equal(outbound.at(-1).headers['X-Scheduler-Lease'],lease);
+pass('unavailable primary selects fallback before exactly one leased POST');
+await send('validate',p);assert.equal(new URL(outbound.at(-1).url).origin,env.SCHEDULER_FALLBACK_URL);
+pass('read-only validation uses configured ready fallback');
+primaryReady=true;throwPost=true;before=outbound.length;
+await send('generate',p);await drain();
+assert.equal(outbound.length,before+1);assert.equal(new URL(outbound.at(-1).url).origin,env.SCHEDULER_URL);
+pass('ambiguous generation POST does not replay on second host under same lease');
+attempts=2;throwPost=false;before=outbound.length;
+await send('status',undefined,{body:{jobId:j}});await drain();
+assert.equal(outbound.length,before+1);assert.equal(new URL(outbound.at(-1).url).origin,env.SCHEDULER_FALLBACK_URL);
+pass('newly claimed retry may use alternate host after prior lease expires');
+attempts=1;
+env.SCHEDULER_PREFERRED_BACKEND='fallback';h=await send('health');
+assert.equal(h.body.preferred,'fallback');assert.equal(h.body.selected,'fallback');
+before=outbound.length;await send('generate',p);await drain();assert.equal(outbound.length,before+1);
+assert.equal(new URL(outbound.at(-1).url).origin,env.SCHEDULER_FALLBACK_URL);pass('server-managed fallback preference is respected');
+await send('cancel',undefined,{body:{jobId:j}});await drain();
+assert.deepEqual(new Set(outbound.slice(-2).map(x=>new URL(x.url).origin)),new Set([env.SCHEDULER_URL,env.SCHEDULER_FALLBACK_URL]));
+assert.ok(outbound.slice(-2).every(x=>x.method==='DELETE'&&x.headers['X-Scheduler-Lease']===lease));pass('one authoritative cancellation stops matching lease at either worker');
+stored={id:j,draftId:v,revision:0,status:'queued',progress:0,retryAt:null};
+primaryReady=false;fallbackReady=false;before=outbound.length;
+await send('generate',p);await drain();assert.equal(outbound.length,before);
+assert.equal((await send('validate',p)).status,503);pass('both offline leaves generation retryable and validation unavailable');
+delete env.SCHEDULER_PREFERRED_BACKEND;env.SCHEDULER_FALLBACK_URL='https://127.0.0.1';delete env.SCHEDULER_URL;
+let count=healthChecks.length;h=await send('health',{url:'https://attacker.invalid'});
+assert.ok(h.body.backends.every(x=>x.state==='not_configured'));assert.equal(healthChecks.length,count);
+assert.equal((await send('generate',p)).status,503);pass('invalid/private fallback fails closed; no outbound fetch');
+const {readRemoteConfig}=await import(remoteModuleUrl);
+for(const rejected of ['https://2130706433','https://169.254.169.254','https://[::1]','https://worker.local','http://example.invalid','https://example.invalid:444','https://a:b@example.invalid','https://example.invalid/private','https://example.invalid?x=1','https://example.invalid#x']){
+ assert.equal(readRemoteConfig(k=>({SCHEDULER_INTERNAL_TOKEN:token,SCHEDULER_FALLBACK_URL:rejected})[k]),null,rejected);
+}
+assert.ok(readRemoteConfig(k=>({SCHEDULER_INTERNAL_TOKEN:token,SCHEDULER_URL:'http://127.0.0.1:8080',SCHEDULER_ALLOW_LOCAL_HTTP:'true'})[k]));
+assert.equal(readRemoteConfig(k=>({SCHEDULER_INTERNAL_TOKEN:token,SCHEDULER_FALLBACK_URL:'http://127.0.0.1:8080',SCHEDULER_ALLOW_LOCAL_HTTP:'true'})[k]),null);
+pass('trusted DNS origins only, explicit development override is primary-only');
 console.log('PASS '+checks+' mocked Edge gateway assertions');
+
