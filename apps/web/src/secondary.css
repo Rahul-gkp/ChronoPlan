@@ -1,5 +1,5 @@
 /* Scoped secondary operational pages; shared application styles stay independent. */
-.cp-secondary{--sec-border:var(--line,#E4E8F1);--sec-surface:var(--surface,#fff);--sec-text:var(--ink,#172139);--sec-muted:var(--muted,#64748B);--sec-accent:#4F46E5;--sec-radius:20px;--sec-shadow:0 9px 30px rgba(37,56,100,.055);--sec-display:var(--display-font,Georgia,"Times New Roman",serif);min-width:0;width:100%;max-width:100%;display:flex;flex-direction:column;gap:18px;color:var(--sec-text)}
+.cp-secondary{--sec-border:var(--line,#E4E8F1);--sec-surface:var(--surface,#fff);--sec-text:var(--ink,#172139);--sec-muted:var(--muted,#64748B);--sec-accent:var(--accent,#4F46E5);--sec-radius:20px;--sec-shadow:0 9px 30px rgba(37,56,100,.055);--sec-display:var(--display-font,Georgia,"Times New Roman",serif);min-width:0;width:100%;max-width:100%;display:flex;flex-direction:column;gap:18px;color:var(--sec-text)}
 .cp-secondary>*{min-width:0;max-width:100%}
 .cp-secondary .sec-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:flex-start;justify-content:space-between;gap:22px;padding:26px 28px;border:1px solid #E1E6FA;border-radius:var(--sec-radius);background:linear-gradient(120deg,#F1F1FF 0%,#E8EFFF 64%,#DCECFB 100%);min-height:138px;box-shadow:var(--sec-shadow)}
 .cp-secondary .sec-hero:after,.cp-secondary .sec-hero:before{content:"";position:absolute;z-index:-1;pointer-events:none;border-radius:50%}
@@ -20,7 +20,7 @@
 .cp-secondary .sec-panel-head p{font-size:12.5px;line-height:1.5;color:var(--sec-muted);margin:5px 0 0}
 .cp-secondary .sec-panel-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:0 0 auto;justify-content:flex-end;max-width:100%}
 .cp-secondary button{border-radius:12px;min-height:42px;padding:10px 14px;gap:7px;line-height:1.2;font-size:13px;max-width:100%;white-space:normal}
-.cp-secondary button:not(.secondary):not(.danger):not(.sec-tab):not(.sec-icon-button){background:#4F46E5;color:#fff}
+.cp-secondary button:not(.secondary):not(.danger):not(.sec-tab):not(.sec-icon-button){background:var(--cp-brand-primary,#4F46E5);color:#fff}
 .cp-secondary button.secondary{background:var(--sec-surface);color:var(--sec-text);border-color:var(--sec-border)}
 .cp-secondary button.secondary:hover:not(:disabled){border-color:#A9A7E8}
 .cp-secondary button.danger{background:var(--sec-surface);border-color:var(--sec-border);color:var(--red,#DC2626)}
@@ -49,7 +49,7 @@
 .cp-secondary .sec-form input:not([type=checkbox]),.cp-secondary .sec-form select,.cp-secondary .sec-filters input,.cp-secondary .sec-filters select,.cp-secondary .sec-search input,.cp-secondary .sec-url-input{min-height:44px;width:100%;min-width:0;max-width:100%;border:1px solid var(--sec-border);border-radius:12px;background:var(--sec-surface);color:var(--sec-text);padding:9px 11px;font-size:14px}
 .cp-secondary .sec-form .sec-span,.cp-secondary .sec-form .sec-actions,.cp-secondary .sec-form .sec-callout{grid-column:1/-1}
 .cp-secondary .sec-switch{display:flex;align-items:flex-start;gap:12px;padding:13px 14px;background:var(--sub,#F5F7FB);border:1px solid var(--sec-border);border-radius:14px;min-width:0}
-.cp-secondary .sec-switch input[type=checkbox]{width:20px;height:20px;margin-top:2px;accent-color:#4F46E5;flex:0 0 auto}
+.cp-secondary .sec-switch input[type=checkbox]{width:20px;height:20px;margin-top:2px;accent-color:var(--cp-brand-primary,#4F46E5);flex:0 0 auto}
 .cp-secondary .sec-switch span,.cp-secondary .sec-switch small{display:block;overflow-wrap:anywhere}
 .cp-secondary .sec-switch strong{font-size:13px;display:block;margin-bottom:4px}
 .cp-secondary .sec-switch small{font-size:12px;line-height:1.5;color:var(--sec-muted);font-weight:400}
@@ -124,7 +124,7 @@
 .cp-secondary .sec-member-account code{font-size:12px;word-break:break-all;color:var(--sec-text)}
 .cp-secondary .sec-member-teacher{min-width:0;overflow-wrap:anywhere;font-size:12.5px}
 .cp-secondary .sec-member>.sec-actions{justify-content:flex-end}
-:root[data-theme=dark] .cp-secondary{--sec-shadow:0 9px 30px rgba(0,0,0,.12);--sec-accent:#A5B4FC}
+:root[data-theme=dark] .cp-secondary{--sec-shadow:0 9px 30px rgba(0,0,0,.12);--sec-accent:var(--accent,#A5B4FC)}
 :root[data-theme=dark] .cp-secondary .sec-hero{background:linear-gradient(120deg,#292B50,#222F4B 67%,#223D4F);border-color:#3A4663}
 :root[data-theme=dark] .cp-secondary .sec-hero h1{color:#EBEEFF}
 :root[data-theme=dark] .cp-secondary .sec-hero p,:root[data-theme=dark] .cp-secondary .sec-hero-meta{color:#BAC7E2}

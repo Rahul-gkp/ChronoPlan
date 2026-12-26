@@ -112,6 +112,7 @@ function createStageFixture(){
    if(path==='/auth/v1/user')return json(user);
    if(path==='/auth/v1/logout')return json(null,200);
    if(path==='/rest/v1/rpc/cp_member_role'){assert.equal(b.o,orgId);return json(kind==='teacher'?'teacher':'owner')}
+   if(path==='/rest/v1/rpc/cp_get_branding'){assert.equal(b.o,orgId);return json({})}
    if(path==='/rest/v1/rpc/cp_teacher_portal'){
     assert.equal(kind,'teacher');assert.equal(b.o,orgId);
     const w=b.w||week;

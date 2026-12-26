@@ -2,6 +2,7 @@ import {useLocale} from './v7Locale';
 import {useEffect,useState,useRef} from 'react';
 import {Printer,Send,WifiOff,BookOpen,CalendarDays,CheckCircle2,CalendarX2} from 'lucide-react';
 import {rpc} from './api';
+import {safeBranding,brandingStyle,type Branding} from './branding';
 import {addDay,formatTime,monday,utcFromLocal,localTime} from './studioUtils';
 import {PortalAgenda,PortalHero,PortalWeekNav,usePlannerClock} from './PortalPlanner';
 import type {PortalLesson} from './portalPlannerUtils';
@@ -11,7 +12,7 @@ import './board.css';
 
 type Entry={id:string;title:string;start:string;end:string;status:string;branch:string;subject:string|null;batches:string[];rooms:string[];actual:string|null};
 type Leave={id:string;start:string;end:string;reason:string;state:string};
-type Portal={teacher:string;teacherId:string;weekStart:string;entries:Entry[];leaves:Leave[]};
+type Portal={teacher:string;teacherId:string;weekStart:string;entries:Entry[];leaves:Leave[];branding?:Branding};
 export default function TeacherSchedule({o,week}:{o:string;week?:string}){
  const {t}=useLocale();
  const [w,setW]=useState(week??monday()),[data,setData]=useState<Portal|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[online,setOnline]=useState(navigator.onLine),[fetchedAt,setFetchedAt]=useState('');
@@ -45,8 +46,9 @@ export default function TeacherSchedule({o,week}:{o:string;week?:string}){
  const lessons:PortalLesson[]=(data?.entries??[]).map(x=>({id:x.id,title:x.title,subject:x.subject,start:x.start,end:x.end,status:x.status,actual:x.actual,detail:[[x.batches.join(', '),x.branch].filter(Boolean).join(' · '),x.rooms.length?'Room: '+x.rooms.join(', '):'']}));
  const totals=teacherWeekSummary(data?.entries??[],now);
  function beginReport(item:PortalLesson){const entry=data?.entries.find(x=>x.id===item.id);if(!entry||entry.status==='cancelled'||!online)return;setReporting(entry);setStatus(Date.parse(entry.start)<=now?'confirmed_completed':'timing_change_requested');setNote('')}
- return <section className="portal-scope teacher-portal-print">
-  <PortalHero title={t("My timetable")} subtitle={(data?.teacher??'Teacher portal')+' · Published schedule and personal leave requests'} entries={lessons} now={now} available={!!data} status={data?t('Published timetable'):t('Teacher workspace')}>{!!data&&tab==='personal'&&<button className="secondary" onClick={()=>window.print()}><Printer size={16}/>{t("Print / PDF")}</button>}</PortalHero>
+ const brand=safeBranding(data?.branding);
+ return <section className="portal-scope teacher-portal-print" data-brand-accent={brand.accent?'true':undefined} style={brandingStyle(brand)}>
+  <PortalHero branding={brand} title={t("My timetable")} subtitle={[brand.appName,data?.teacher??'Teacher portal','Published schedule and personal leave requests'].filter(Boolean).join(' · ')} entries={lessons} now={now} available={!!data} status={data?t('Published timetable'):t('Teacher workspace')}>{!!data&&tab==='personal'&&<button className="secondary" onClick={()=>window.print()}><Printer size={16}/>{t("Print / PDF")}</button>}</PortalHero>
   <div className="teacher-portal-tabs teacher-print-hide" role="group" aria-label="Teacher workspace views"><button type="button" className={tab==='personal'?'teacher-tab-selected':'secondary'} aria-pressed={tab==='personal'} onClick={()=>setTab('personal')}><CalendarDays size={17}/>{t("My timetable")}</button><button type="button" className={tab==='batches'?'teacher-tab-selected':'secondary'} aria-pressed={tab==='batches'} onClick={()=>setTab('batches')}><BookOpen size={17}/>{t("Batch timetables")}</button></div>
   {tab==='batches'?<TeacherBatchDirectory o={o} online={online}/>:<>
   <PortalWeekNav value={w} weekStart={data?.weekStart??w} onWeek={setW} onCurrent={()=>setW(monday())} disabled={!online} meta={<><strong>{data?'Published week of '+data.weekStart:'Personal published timetable'}</strong>{fetchedAt&&<span>Last fetched {new Date(fetchedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} (IST)</span>}</>}/>

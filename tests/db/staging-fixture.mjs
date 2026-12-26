@@ -43,9 +43,9 @@ function solve(payload){
  return JSON.parse(worker.stdout);
 }
 try{
- await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key,email text);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;grant usage on schema auth to authenticated,anon;grant execute on function auth.uid() to authenticated,anon;");
+ await db.exec("create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_app_meta_data jsonb default '{}'::jsonb);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;grant usage on schema auth to authenticated,anon;grant execute on function auth.uid() to authenticated,anon;");
  const a=randomUUID(),b=randomUUID();
- await q("insert into auth.users values($1,'chronoplan-smoke-a@example.invalid'),($2,'chronoplan-smoke-b@example.invalid')",[a,b]);
+ await q("insert into auth.users(id,email) values($1,'chronoplan-smoke-a@example.invalid'),($2,'chronoplan-smoke-b@example.invalid')",[a,b]);
  for(const file of readdirSync(migrations).filter(n=>n.endsWith('.sql')).sort())await db.exec(readFileSync(join(migrations,file),'utf8'));
  pass('all shipped migrations installed in isolated PGlite');
  const ref='abcdefghijklmnopqrst';

@@ -39,7 +39,7 @@ async function run(){
    const req=r.request(),url=new URL(req.url());if(![app,supabase].includes(url.origin)){policyFailures.push('unexpected origin');return r.abort()}
    if(url.origin===supabase&&req.method()!=='OPTIONS'&&req.method()!=='GET'){
     // Supabase read RPCs use POST; permit only this explicit list and auth session traffic.
-    const allowed=['/auth/v1/token','/auth/v1/logout','/rest/v1/rpc/cp_member_role','/rest/v1/rpc/cp_teacher_portal','/rest/v1/rpc/cp_teacher_schedule'];
+    const allowed=['/auth/v1/token','/auth/v1/logout','/rest/v1/rpc/cp_member_role','/rest/v1/rpc/cp_get_branding','/rest/v1/rpc/cp_teacher_portal','/rest/v1/rpc/cp_teacher_schedule'];
     if(!allowed.includes(url.pathname)){policyFailures.push('unexpected mutation or RPC');return r.abort()}
    }
    if(url.origin===app&&!['GET','HEAD','OPTIONS'].includes(req.method())){policyFailures.push('unexpected app mutation');return r.abort()}

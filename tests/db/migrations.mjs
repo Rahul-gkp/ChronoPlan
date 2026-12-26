@@ -21,8 +21,8 @@ const role=async(user=null)=>{
 };
 async function fail(name,sql,p,rx){await assert.rejects(q(sql,p),rx);ok(name)}
 try{
- await db.exec("create role anon;create role authenticated;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;grant usage on schema auth to authenticated,anon;grant execute on function auth.uid() to authenticated,anon;");
- for(const n of Object.keys(id))await q('insert into auth.users values($1)',[id[n]]);
+ await db.exec("create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_app_meta_data jsonb default '{}'::jsonb);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;grant usage on schema auth to authenticated,anon;grant execute on function auth.uid() to authenticated,anon;");
+ for(const n of Object.keys(id))await q('insert into auth.users(id) values($1)',[id[n]]);
  const hosted=process.env.CP_SIMULATE_HOSTED_ACL==='1';
  let previousExclusion;
  if(hosted){

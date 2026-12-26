@@ -35,8 +35,8 @@ const claim=(now)=>val('select cp_push_claim_due(20,$1::timestamptz)',[now]);
 const payload=(job,now)=>val('select cp_push_job_payload($1,$2,$3::timestamptz)',[job.id,job.leaseToken,now]);
 const finish=(job,outcome,now)=>val('select cp_push_finish($1,$2,$3,$4::timestamptz)',[job.id,job.leaseToken,outcome,now]);
 try{
- await db.exec("create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to anon,authenticated,service_role;grant execute on function auth.uid() to anon,authenticated,service_role;alter default privileges in schema public grant all on tables to public,anon,authenticated,service_role;alter default privileges in schema public grant execute on functions to anon,authenticated,service_role;");
- for(const id of Object.values(ids))await q('insert into auth.users values($1)',[id]);
+ await db.exec("create role anon;create role authenticated;create role service_role;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_app_meta_data jsonb default '{}'::jsonb);create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;grant usage on schema auth to anon,authenticated,service_role;grant execute on function auth.uid() to anon,authenticated,service_role;alter default privileges in schema public grant all on tables to public,anon,authenticated,service_role;alter default privileges in schema public grant execute on functions to anon,authenticated,service_role;");
+ for(const id of Object.values(ids))await q('insert into auth.users(id) values($1)',[id]);
  for(const f of readdirSync(migrations).filter(x=>x.endsWith('.sql')).sort())await db.exec(readFileSync(join(migrations,f),'utf8'));
  ok('all migrations apply with hosted-style default grants');
  for(const table of ['public_board_links','push_devices','push_consents','push_reminder_jobs']){
