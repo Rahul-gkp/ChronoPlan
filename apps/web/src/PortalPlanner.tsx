@@ -4,15 +4,17 @@ import {CalendarDays,ChevronLeft,ChevronRight,Clock3,Sun,Sunset,Moon,CalendarChe
 import {addDay,formatTime,isoDay} from './studioUtils';
 import {activeLessons,dayInitial,lessonTiming,lessonTone,lessonsForDay,periodName,weekDays,type PortalLesson} from './portalPlannerUtils';
 import './portalPlanner.css';
+import {safeBranding,type Branding} from './branding';
+import './branding.css';
 export function usePlannerClock(){
  const [now,setNow]=useState(()=>Date.now());useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return()=>clearInterval(timer)},[]);return now;
 }
 const dateLabel=(d:string,short=false)=>new Date(d+'T12:00Z').toLocaleDateString('en-IN',{weekday:short?'short':'long',day:'numeric',month:short?'short':'long',timeZone:'UTC'});
 const timeLabel=(t:PortalLesson)=>formatTime(t.start)+' – '+formatTime(t.end);
-export function PortalHero({title,subtitle,entries,now,stale=false,children,status='Published timetable',available=true}:{title:string;subtitle:string;entries:PortalLesson[];now:number;stale?:boolean;children?:ReactNode;status?:string;available?:boolean}){
- const {t}=useLocale();
+export function PortalHero({title,subtitle,entries,now,stale=false,children,status='Published timetable',available=true,branding}:{branding?:Branding;title:string;subtitle:string;entries:PortalLesson[];now:number;stale?:boolean;children?:ReactNode;status?:string;available?:boolean}){
+ const {t}=useLocale();const brand=safeBranding(branding);
  const {current,next}=lessonTiming(entries,now);const today=isoDay(new Date(now).toISOString());const count=activeLessons(entries).filter(e=>isoDay(e.start)===today).length;
- return <header className="portal-hero"><div className="portal-hero-main"><div className="portal-hero-copy"><div className="portal-hero-kicker"><CalendarCheck size={15}/><span>{status}</span>{stale&&<b className="portal-status-stale">Saved copy</b>}</div><h1>{title}</h1><p>{subtitle}</p><div className="portal-hero-date"><CalendarDays size={15}/>{dateLabel(today)} · IST</div></div><div className="portal-hero-actions">{children}</div></div>
+ return <header className="portal-hero"><div className="portal-hero-main"><div className="portal-hero-copy"><div className="portal-hero-kicker"><CalendarCheck size={15}/><span>{status}</span>{stale&&<b className="portal-status-stale">Saved copy</b>}</div><h1 className="portal-brand-title">{brand.logo&&<img className="portal-brand-logo" src={brand.logo} alt=""/>}<span>{title}</span></h1><p>{subtitle}</p><div className="portal-hero-date"><CalendarDays size={15}/>{dateLabel(today)} · IST</div></div><div className="portal-hero-actions">{children}</div></div>
  {available&&<div className="portal-hero-metrics"><div className="portal-metric"><span>{t("Scheduled now")}</span><strong>{current?current.subject||current.title:'No class scheduled now'}</strong>{current&&<small>{timeLabel(current)}</small>}</div><div className="portal-metric"><span>Next scheduled class</span><strong>{next?next.subject||next.title:'None in selected week'}</strong>{next&&<small>{dateLabel(isoDay(next.start),true)} · {formatTime(next.start)}</small>}</div><div className="portal-metric portal-metric-count"><span>Today in this week</span><strong>{count}</strong><small>{t("Scheduled sessions")}</small></div></div>}{stale&&<p className="portal-hero-note">Timing is based on a saved snapshot; reconnect to confirm changes.</p>}</header>
 }
 export function PortalWeekNav({value,weekStart,onWeek,currentLabel='This week',onCurrent,meta,disabled=false}:{value:string;weekStart:string;onWeek:(day:string)=>void;currentLabel?:string;onCurrent:()=>void;meta?:ReactNode;disabled?:boolean}){

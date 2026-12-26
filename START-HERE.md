@@ -1,14 +1,14 @@
-# Start here — ChronoPlan V7.0 Ultra: Main Edition (Python + OR-Tools CP-SAT)
+# Start here — ChronoPlan V7.0 Ultra Main Edition: Customization Update
 
 Uses the existing independent Python/OR-Tools scheduling service and durable authenticated Supabase Edge gateway. The solver implementation is retained; the shared staged controller orchestrates branch jobs.
 
-This is a fresh downloadable build, not the live V6 website. Nothing was pushed to GitHub, published, or modified in your real database while creating V7. Do not overwrite V6 until you have a separately verified backup and staging installation.
+This is the new customization update candidate, based on the V7 Main Edition already live. It has not been pushed or deployed. Do not overwrite the live website until verification and owner approval. See [customization deployment guide](docs/V7_CUSTOMIZATION_DEPLOYMENT.md) and [operator guide](docs/V7_CUSTOMIZATION_USER_GUIDE.md).
 
 ## Quick setup
 
 1. Extract into a new folder. Read [V7 deployment guide](docs/V7_DEPLOYMENT.md) and [new feature and user guide](docs/V7_FEATURES.md).
-2. Create a new dedicated Supabase test project. Apply all 22 included migrations in ascending order, once, using the SQL editor or a reviewed CLI workflow. For an existing V6 schema, only the five new numbered V7 migrations are needed after verifying recorded prior migrations; test on a copy first.
-3. Deploy the proper scheduler-proxy Edge Function for this edition. Do not mix the Logic and Main gateways in one live project. Configure optional push and cron only if you choose.
+2. Create a new dedicated Supabase test project. Apply all 25 included migrations in ascending order, once, using the SQL editor or a reviewed CLI workflow. For the currently live V7 schema, only the three new migrations 032, 033 and 034 are needed after verifying recorded prior migrations; test on a copy first.
+3. Deploy the proper scheduler-proxy Edge Function for this edition and the new teacher-access Edge Function. Do not mix the Logic and Main gateways in one live project. Configure optional push and cron only if you choose.
 4. Copy `apps/web/.env.example` to `apps/web/.env.local` and supply your own public project URL/anon or publishable key. Never place server secrets in Vite.
 5. Install Node 22+ and run:
    ```

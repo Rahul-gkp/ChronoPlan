@@ -39,6 +39,7 @@ async function setup(browser,{supported=true,permissionResult='granted',configur
    if(path==='/auth/v1/logout')return r.fulfill({status:204,headers:cors});
    if(path==='/rest/v1/organizations')return json([org]);
    if(path==='/rest/v1/rpc/cp_member_role'){assert.equal(body.o,org.id);return json('teacher')}
+   if(path==='/rest/v1/rpc/cp_get_branding'){assert.equal(body.o,org.id);return json({})}
    if(path==='/rest/v1/notifications'){assert.equal(u.searchParams.get('organization_id'),'eq.'+org.id);return json([])}
    if(path==='/functions/v1/push-config')return json({configured,publicKey:configured?activeKey:null,state:configured?'ready':'disabled'});
    if(path==='/rest/v1/rpc/cp_push_status'){assert.equal(body.o,org.id);assert.ok(body.endpoint===null||body.endpoint===endpoint);return json(deviceStatus())}

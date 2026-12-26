@@ -131,3 +131,23 @@
 }
 @media(max-width:390px){.master-view .master-metric-arrow{display:none}.master-view .master-page-head h1{font-size:32px}.master-view .master-card-heading{gap:8px}.master-view .master-card-heading .master-category-icon{width:34px;height:34px}.master-view .master-count{max-width:88px;white-space:normal;text-align:center}.master-view .master-record-icon{width:30px;height:30px}}
 @media(prefers-reduced-motion:reduce){.master-view .master-loading{animation:none}.master-view *{scroll-behavior:auto!important}}
+
+/* Directory lifecycle controls: archive/restore, rather than destructive deletion. */
+.master-view .master-directory-controls{display:grid;gap:8px;margin:12px 0 3px}
+.master-view .master-status-filter{display:flex;gap:6px;flex-wrap:wrap}
+.master-view .master-status-filter>button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:12px;min-height:40px;font-size:12px;white-space:nowrap;padding:7px 11px}
+.master-view .master-status-filter>button.active{background:var(--master-accent);border-color:var(--master-accent);color:white}
+.master-view .master-status-filter>button span{font-size:10px;font-weight:750}
+.master-view .master-directory-controls p,.master-view .master-state-reminder{font-size:12px;color:var(--master-muted);margin:0;line-height:1.5}
+.master-view .master-edit-action{min-height:35px;border-radius:9px;font-size:11px;white-space:nowrap;padding:6px 9px}
+.master-view .master-mobile-edit{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--master-accent);font-weight:700;flex:none}
+.master-view .master-record-state{display:flex;gap:8px;align-items:center;margin:-4px 0 14px;font-size:12px;color:var(--master-muted);line-height:1.5}
+.master-view .master-status-confirm{border:1px solid var(--master-border);border-radius:14px;margin-top:16px;padding:14px;background:var(--master-faint)}
+.master-view .master-status-confirm h3{display:flex;gap:9px;align-items:center;font-size:16px;margin:0 0 8px}
+.master-view .master-status-confirm h3 svg{color:#d97706;flex-shrink:0}
+.master-view .master-status-confirm p,.master-view .master-status-confirm li{font-size:12px;line-height:1.5}
+.master-view .master-status-confirm ul{padding-left:18px;margin:8px 0 15px;display:grid;gap:5px}
+.master-view .master-confirm-actions{display:flex;flex-wrap:wrap;gap:8px}
+.master-view .master-confirm-actions>button{border-radius:12px;min-height:44px}
+.master-view .master-state-reminder{margin-top:8px}
+@media(max-width:760px){.master-view .master-status-filter>button{flex:1 1 auto;min-height:44px}.master-view .master-confirm-actions>button{flex:1 1 auto}.master-view .master-mobile-edit svg{display:none}}

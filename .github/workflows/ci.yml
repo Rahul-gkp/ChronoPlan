@@ -47,6 +47,10 @@ jobs:
       - run: node v7-staff.test.mjs
       - run: node v7-backup.test.mjs
       - run: node v7-staged.test.mjs
+      - run: node managed-teacher-login.test.mjs
+      - run: node master-directory-archive.test.mjs
+      - run: node v7-branding.test.mjs
+      - run: node v7-easy-publish.test.mjs
       - run: node --test push-policy.test.mjs
   web:
     runs-on: ubuntu-latest
@@ -90,6 +94,10 @@ jobs:
           node --test tests/e2e/board-mocked.cjs
           node tests/e2e/priority1-studio.cjs
           node tests/e2e/v7-exams-mocked.cjs
+          node --test tests/e2e/teacher-login-mocked.cjs
+          node --test tests/e2e/master-directory-mocked.cjs
+          node --test tests/e2e/v7-branding-mocked.cjs
+          node --test tests/e2e/v7-easy-publish-mocked.cjs
           node --test tests/e2e/v6-review-mocked.cjs
         working-directory: .
       - name: Verify nested GitHub Pages public routes

@@ -24,8 +24,8 @@ const start=(o,v,n=0,e=[])=>val('select cp_scheduler_create($1,$2,$3,$4)',[o,v,n
 const claim=(o,j)=>val('select cp_scheduler_claim($1,$2)',[o,j]);
 const update=(o,j,lease,phase,pct,data=null,error=null)=>val('select cp_scheduler_worker_update($1,$2,$3,$4,$5,$6,$7)',[o,j,lease,phase,pct,data,error]);
 try{
- await db.exec("create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;grant usage on schema auth to authenticated,anon,service_role;grant execute on function auth.uid() to authenticated,anon,service_role;");
- await q('insert into auth.users values($1),($2)',[owner,outsider]);
+ await db.exec("create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,raw_app_meta_data jsonb default '{}'::jsonb);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;grant usage on schema auth to authenticated,anon,service_role;grant execute on function auth.uid() to authenticated,anon,service_role;");
+ await q('insert into auth.users(id) values($1),($2)',[owner,outsider]);
  // Simulate hosted permissive defaults; migration 021 must explicitly revoke.
  await db.exec("create schema extensions;alter default privileges in schema public grant all on tables to public,anon,authenticated;alter default privileges in schema public grant execute on functions to public,anon,authenticated");
  for(const file of readdirSync(dir).filter(x=>x.endsWith('.sql')).sort())await db.exec(readFileSync(join(dir,file),'utf8'));

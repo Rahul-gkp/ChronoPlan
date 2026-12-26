@@ -1,3 +1,4 @@
+import {safeBranding,type Branding} from './branding';
 import {createClient} from '@supabase/supabase-js';
 import type {Branch,Subject,Course,Teacher,Batch,Room,Slot,Availability,Travel,Requirement,SessionType,Session,GenerationRequest,ScheduleVersion,AcademicEvent} from '../../../packages/shared-types';
 function makeClient(){
@@ -9,7 +10,7 @@ export const db=makeClient();
 export const configured=db!==null;
 export type Row=Record<string,any>;
 export type Org={id:string;name:string;slug:string};
-export type Master={branches:Branch[];subjects:Subject[];courses:Course[];teachers:Teacher[];batches:Batch[];rooms:Room[];slots:Slot[];availability:Availability[];travel:Travel[];requirements:Requirement[];sessionTypes:SessionType[];roomsRequired:boolean;timezone:string;blockedEvents:AcademicEvent[]};
+export type Master={branches:Branch[];subjects:Subject[];courses:Course[];teachers:Teacher[];batches:Batch[];rooms:Room[];slots:Slot[];availability:Availability[];travel:Travel[];requirements:Requirement[];sessionTypes:SessionType[];roomsRequired:boolean;timezone:string;branding?:Branding;blockedEvents:AcademicEvent[]};
 export async function rpc<T>(name:string,args:Row):Promise<T>{if(!db)throw Error('Configure Supabase');const {data,error}=await db.rpc(name,args);if(error)throw Error(error.message);return data as T}
 export async function rows(table:string,o:string):Promise<Row[]>{if(!db)throw Error('Configure Supabase');const {data,error}=await db.from(table).select('*').eq('organization_id',o);if(error)throw Error(error.message);return data??[]}
 export async function saveRow(table:string,o:string,row:Row){if(!db)throw Error('Configure Supabase');const {error}=await db.from(table).upsert({...row,organization_id:o});if(error)throw Error(error.message)}
@@ -26,7 +27,7 @@ export async function master(o:string):Promise<Master>{
  availability:av.map(r=>({id:r.id,teacherId:r.teacher_id,branchId:r.branch_id,state:r.state,start:r.starts_at,end:r.ends_at})),travel:tr.map(r=>({fromBranchId:r.from_branch_id,toBranchId:r.to_branch_id,minutes:r.minutes})),
  requirements:rq.map(r=>({id:r.id,branchId:r.branch_id,subjectId:r.subject_id,count:r.count,durationMinutes:r.duration_minutes,priority:r.priority,batchIds:refs(rb,'requirement_id',r.id,'batch_id')})),
  sessionTypes:ty.map(r=>({...base(r),color:r.color,teacherRequired:r.teacher_required,roomRequired:r.room_required,batchRequired:r.batch_required,blocksResources:r.blocks_resources,countsWorkload:r.counts_workload,studentVisible:r.student_visible})),
- roomsRequired:se[0]?.rooms_required??false,timezone:se[0]?.timezone??'Asia/Kolkata',blockedEvents:ev.map(r=>({id:r.id,title:r.title,category:r.category,start:r.starts_at,end:r.ends_at,branchId:r.branch_id,teacherIds:r.teacher_id?[r.teacher_id]:[],batchIds:r.batch_id?[r.batch_id]:[],roomIds:r.room_id?[r.room_id]:[],blocksScheduling:r.blocks_scheduling}))};
+ branding:safeBranding(se[0]?.branding),roomsRequired:se[0]?.rooms_required??false,timezone:se[0]?.timezone??'Asia/Kolkata',blockedEvents:ev.map(r=>({id:r.id,title:r.title,category:r.category,start:r.starts_at,end:r.ends_at,branchId:r.branch_id,teacherIds:r.teacher_id?[r.teacher_id]:[],batchIds:r.batch_id?[r.batch_id]:[],roomIds:r.room_id?[r.room_id]:[],blocksScheduling:r.blocks_scheduling}))};
 }
 export async function versions(o:string):Promise<ScheduleVersion[]>{const [vv,ee,bb,tt,rr,logs]=await Promise.all(['schedule_versions','schedule_entries','schedule_entry_batches','schedule_entry_teachers','schedule_entry_rooms','session_status_logs'].map(t=>rows(t,o)));
  return vv.map(v=>({id:v.id,weekStart:v.week_start,state:v.state,revision:v.revision,entries:ee.filter(e=>e.version_id===v.id).map(e=>({id:e.id,branchId:e.branch_id,subjectId:e.subject_id,typeId:e.type_id,requirementId:e.requirement_id??undefined,title:e.title,locked:e.locked,status:e.status,actualStatus:logs.filter(l=>l.entry_id===e.id).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0]?.status,start:e.starts_at,end:e.ends_at,batchIds:refs(bb,'entry_id',e.id,'batch_id'),teacherIds:refs(tt,'entry_id',e.id,'teacher_id'),roomIds:refs(rr,'entry_id',e.id,'room_id')}))}));}

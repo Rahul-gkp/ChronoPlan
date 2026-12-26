@@ -24,9 +24,10 @@ async function context(browser,role,width,shared={enabled:false}){
   routes.push(path);
   try{
    if(role==='guest')assert.ok(['/rest/v1/rpc/cp_public_board','/rest/v1/rpc/cp_public_schedule'].includes(path),'Guest must not read private tables');
-   if(role==='teacher'&&path.startsWith('/rest/v1/'))assert.ok(['/rest/v1/organizations','/rest/v1/rpc/cp_member_role','/rest/v1/rpc/cp_teacher_portal','/rest/v1/rpc/cp_teacher_public_links','/rest/v1/rpc/cp_public_schedule','/rest/v1/rpc/cp_list_notifications'].includes(path),'Teacher only allowed approved portal RPCs');
+   if(role==='teacher'&&path.startsWith('/rest/v1/'))assert.ok(['/rest/v1/organizations','/rest/v1/rpc/cp_member_role','/rest/v1/rpc/cp_get_branding','/rest/v1/rpc/cp_teacher_portal','/rest/v1/rpc/cp_teacher_public_links','/rest/v1/rpc/cp_public_schedule','/rest/v1/rpc/cp_list_notifications'].includes(path),'Teacher only allowed approved portal RPCs');
    if(path==='/auth/v1/token')return json(session);if(path==='/auth/v1/user')return json(user);
    if(path==='/rest/v1/organizations')return json([org]);
+   if(path==='/rest/v1/rpc/cp_get_branding'){assert.equal(body.o,o);return json({})}
    if(path==='/rest/v1/rpc/cp_member_role'){assert.equal(body.o,o);return json(role)}
    if(path==='/rest/v1/rpc/cp_teacher_portal'){assert.equal(role,'teacher');assert.equal(body.o,o);const w=body.w||week;return json({teacher:'Fictional Teacher',teacherId:t,weekStart:w,entries:[{id:entryId,title:'Physics class',subject:'Physics',start:w+'T02:30:00Z',end:w+'T03:30:00Z',status:'scheduled',branch:branch.name,batches:['Fictional Batch'],rooms:['Room 12'],actual:'confirmed_completed'}],leaves:[]})}
    if(path==='/rest/v1/rpc/cp_teacher_public_links'){assert.equal(role,'teacher');assert.equal(body.o,o);return json([{batchId,batchName:'Fictional Batch',branchName:branch.name,slug:org.slug,token,weekStart:week,publishedAt:snapshot.publishedAt}])}

@@ -25,3 +25,26 @@ Previous development checkpoint (superseded): stage an edition before an owner-a
 - Production release does not imply authenticated remote end-to-end acceptance. No real timetable was published, no real student/teacher records were changed, and no real notifications were sent during verification.
 
 **Next checkpoint:** complete authenticated production UI acceptance with isolated fictional fixtures and authorized-role checks. Preserve existing data and never publish a real timetable as a test. If an issue occurs, use the preserved V6 frontend source as the rollback reference; review migration/Edge compatibility and restore procedures separately rather than reversing the database blindly.
+
+## V7 customization update candidate — 26 December 2026
+
+Baseline: exact production source commit `6ebe7188fffb11e06f6229601e543b34214c4f12`. This candidate is **not live**. No GitHub push, real Auth account provisioning, live database mutation, solver reconfiguration or timetable publication was performed during this work.
+
+Completed modules:
+- Tenant customization: editable app name, validated locally re-encoded raster logo, contrast-checked accent presets, scoped workspace and authorized public/student/teacher header branding. Existing branding settings and public share checks preserved.
+- Overview: local-zone digital clock with ticking seconds and morning/day/evening/night original campus illustrations; existing dates, filters, scheduled/actual status and reports preserved. Theme uses approximate local hour phases, not astronomical sunrise/set times. All navigation routes have distinct icons; redundant decorative logo/action icons removed. Mobile toast no longer blocks form controls.
+- Master data: add/edit/search and Archive/Restore for teachers, batches and subjects. Scheduling prevents new inactive assignments; old snapshots and links remain stored. An archived batch public link is unavailable until restored. Account access revocation remains separate.
+- Staff: owner issues unique teacher login ID and strong generated password without email/OTP; existing Supabase Auth works behind the scenes, existing email logins stay. Service-only scoped provision, role guard, replacement and revoke. Historical identity-linked requests/notifications remain on the old identity (resolve pending requests first, resubmit after replacement where necessary, opt into push again). New synthetic Auth provider path must be verified on hosted staging; no real credentials generated here.
+- Publication: two-step guided Review & Publish. Read-only full-week scope and validation preview, then explicit atomic confirmation; exact revision/current-publication checks, critical conflict blocking, whole-organisation branch coverage and immutable prior snapshots. Operators can submit for approval but not publish.
+
+Added migrations `032_v7_branding.sql`, `033_v7_teacher_login.sql` and `034_v7_easy_publish.sql` (25 ordered migrations total). Added Edge Function `teacher-access`. Scheduler-proxy, OR-Tools engine, hosting plans and billing unchanged. New source integrates safely on the existing V7 Main repository; Logic Edition not modified.
+
+Verification (fictional local data only):
+- 166 frontend unit tests passed, 1 pre-existing optional PDF test skipped; production TypeScript/Vite build passed (usual bundle-size warning).
+- Full local database migration/guard suite (84 checks under hosted-style defaults), prior draft/scheduler/push/sharing/automation/rules/exams/staff/backup/staged suites passed; new 3 managed-login groups, 3 master archive groups, 7 branding groups, 10 quick approval groups passed with the combined migrations. The original isolated fixture lacked a real Auth metadata column; fixture corrected to mirror Auth and rerun successfully.
+- Actual Chromium with mocked transport: branded desktop 1440/mobile 390 clock, logo, tenant save, distinct sidebar icons and no overflow; master add/edit/archive/restore on desktop/mobile, no DELETE; teacher account issue, mobile ID sign-in and revocation; mobile two-step approval and operator handoff. All four new workflow tests passed after integration.
+- Independent static review found no new cross-tenant or publication immutability bypass. Teacher replacement continuity caveat documented and confirmation warns about pending requests.
+
+Remaining: hosted synthetic teacher-credential creation and login acceptance (reserved email domain), real role-specific workflows, device testing and owner-approved release. No live data has been migrated. See [customization deployment checklist](docs/V7_CUSTOMIZATION_DEPLOYMENT.md), [operator guide](docs/V7_CUSTOMIZATION_USER_GUIDE.md), [teacher login](docs/V7_TEACHER_LOGIN.md), and [quick publish](docs/V7_EASY_PUBLISH.md).
+
+Responsive regression after the final navigation cleanup: existing dashboard, studio, session editor, weekly matrix, master form, reports and scheduler connection layouts all fit 1440, 390 and 360 px without horizontal overflow. The branding screenshot fixture's initial port mismatch was fixed and the exact combined test rerun passed, including unique sidebar icons.

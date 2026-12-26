@@ -12,3 +12,7 @@ Independent timetable and academic scheduling for Indian coaching institutes and
 - Focused docs for rules, examinations, staff requests, reports, backup/history and export designer.
 
 No integrations with TeachPlan, GenWork or external AI models. Existing V6 live deployments are untouched. This archive is a local tested release candidate, not a production certification.
+
+## Customization update candidate
+
+See [operator guide](docs/V7_CUSTOMIZATION_USER_GUIDE.md), [deployment checklist](docs/V7_CUSTOMIZATION_DEPLOYMENT.md) and [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). The live V7 release remains unchanged until this candidate is staged and explicitly deployed.
