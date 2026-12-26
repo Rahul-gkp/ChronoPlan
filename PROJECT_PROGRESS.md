@@ -1,6 +1,17 @@
 # V8.0 Ultra — Smart Auto Scheduler, Main Edition (Python/OR-Tools CP-SAT)
 
-**Release status:** new `release/v8-ultra` source branch only. The existing live V7 main branches, shared Supabase database, deployed gateway versions and existing Railway service are intentionally untouched. No data has been seeded, no migration or Cron has been run against production, and no live deployment is triggered from this release branch. See [V8 operator/deployment guide](docs/V8_SMART_SCHEDULER.md).
+**Release status: V8 is live at [https://rahul-gkp.github.io/ChronoPlan/](https://rahul-gkp.github.io/ChronoPlan/).** The owner explicitly approved deployment. The reviewed migrations 036–039 and separately named Main/Logic gateways were deployed before frontend publication. No external teacher shortcut, 040 migration, new room data, Cron activation or Railway configuration was included.
+
+## Verified production deployment (26 Dec 2026)
+
+- Reviewed release commit [`737f9730`](https://github.com/Rahul-gkp/ChronoPlan/commit/737f9730ba7f6b581a8e4d63aad9c906de9ee840); [PR #11](https://github.com/Rahul-gkp/ChronoPlan/pull/11) merged to [`0cbe7dc773563c3728cdc7352eb19cdbe3e2dd02`](https://github.com/Rahul-gkp/ChronoPlan/commit/0cbe7dc773563c3728cdc7352eb19cdbe3e2dd02). Independent public Git fetch confirmed the merged tree exactly matched the reviewed release source.
+- [Release verification 51986065397](https://github.com/Rahul-gkp/ChronoPlan/actions/runs/51986065397) and [PR verification 51986070327](https://github.com/Rahul-gkp/ChronoPlan/actions/runs/51986070327) passed all jobs. [Main-branch verification 51986513911](https://github.com/Rahul-gkp/ChronoPlan/actions/runs/51986513911) passed. [Pages deployment 51986513865](https://github.com/Rahul-gkp/ChronoPlan/actions/runs/51986513865) succeeded. This documents the deployed code commit; later documentation-only changes do not rebuild the live website.
+- Shared Supabase 036–039 applied exactly once. A private encrypted academic backup was secured first. All 53 original table contents, ACLs, RLS settings and policies matched the baseline. The hosted rollback-only room/eligibility/tenant/queue/draft/immutable archive fixture passed and left no synthetic rows. No production academic records were changed.
+- Both named gateways are active: Main `scheduler-proxy` v6, Logic `logic-scheduler-proxy` v2. HTTP CORS OPTIONS 200, missing/invalid auth 401, unauthorized V8 Cron 403. Existing unrelated functions and Main Railway durable CP-SAT worker remain unchanged. V8 weekly Cron has not been enabled.
+- Public root, manifest, static CSS, service worker and JavaScript return HTTP 200. Actual bundle `index-Cuu3lbl7.js` SHA-256 `4cb3bb42285240b94c04a7654fa9c5581441571ee25f47b048ebe34da8c28ed3` contains V8 and the expected `scheduler-proxy` slug, correct existing project URL and no revoked external shortcut symbols. Lazy weekly module `V8Weekly-D7m0hNvc.js` returned HTTP 200 and contains the V8 context RPC. Logic bundle has no external Railway dependency.
+- Fresh Chromium contexts rendered exact downloaded deployed asset bytes at desktop 1440 and mobile 390 px: both Email and Teacher ID sign-in controls visible, viewport scroll width matched, zero uncaught errors. External requests were blocked; no real account sign-in, generation, edit or publication was attempted.
+
+See [V8 operator/deployment guide](docs/V8_SMART_SCHEDULER.md).
 
 ## Completed source changes
 
@@ -18,7 +29,7 @@
 - `038_v8_weekly_context.sql` — SHA-256 `ddc9e979227d801ee5fb6862b0bff736c7d217ee427ba69dbfc81329f0e053d8`
 - `039_v8_session_eligibility.sql` — SHA-256 `e8efebcbfb357af85dca9aa51fbf3256d21b9e398eef81bebb5d09f63ef66929`
 
-On the existing shared V7 database, 035 has already been applied. Only newly required 036–039 should be reviewed/applied once during a later approved deployment. Never rerun old migration files or overwrite the Main gateway.
+The existing shared project now has 035 and 036–039 applied. Do not reapply these migrations. For a new independent installation, apply the shipped migrations in ascending order once. Never overwrite the Main gateway with native Logic source.
 
 ## Verified local module checks
 
@@ -30,15 +41,16 @@ On the existing shared V7 database, 035 has already been applied. Only newly req
 ## Combined frozen release verification
 
 - The production TypeScript/Vite build and full frontend unit suite passed on both editions: Main 180 passed / 1 optional PDF skip; Logic 197 passed / 1 optional PDF skip.
-- The combined shared-schema regression suite includes normal and simulated hosted-ACL migration checks, native staging fixtures, and V8 classroom, automation, weekly context and session eligibility security tests. All tests are isolated; no hosted database changes.
+- The final 036–039 source passed the combined shared-schema tests, including 84 normal and 89 simulated hosted-ACL migration checks; V8 classroom, automation, context and session eligibility fixtures; native staging; and actual SQL-to-Main CP-SAT/Logic solve and draft application. All local test data was fictional.
 - Main gateway 24 assertions; native standalone/shared gateway checks, native solver 16 tests and staging guard regression retained. Actual Main CP-SAT and native Logic weekly job generation validated locally.
 - New feature and prior role/approval/interaction browser flows passed; GitHub Actions reruns the full suite on the release branch. Hosted cron, real account acceptance and deployment are not represented as tested.
 
-## Remaining deployment acceptance
+## Remaining production acceptance
 
-- Verify the exact GitHub release-branch workflow. Never deploy from non-main branch; Pages job checks now explicitly enforce main-only even for workflow_dispatch.
-- Stage 036–039 in an isolated Supabase project/schema, compare existing policies and version snapshots, deploy updated separately named Main and Logic gateways, then run actual authenticated generation and publication on fictional data.
-- Only after owner approval may the reviewed source be merged and frontend deployment triggered. Enable optional Cron only after confirming installed engines and project quotas. Actual Momentum teacher, branch and room records/capacities require administrator verification; no room count or teacher assignment was invented.
+- Sign in using an authorized account and verify actual institute master configuration, batch strengths, and the correct Head Office and Khajanchi rooms/buildings/capacities. No production rooms or other master records were fabricated or seeded by deployment.
+- Generate one future draft, inspect conflicts, missing lecture targets, teacher workloads and room allocation, and use normal manager review. No real account generation or publication was attempted during deployment verification.
+- Optional V8 Cron stays off until the administrator chooses one engine and explicitly configures secure dispatch following [the automation guide](docs/V8_WEEKLY_AUTOMATION.md). Main still depends on its existing Python worker for Main scheduling; Logic does not.
+- Retain the pre-release backup and existing historical snapshots. Future schema changes require their own additive migration and staged verification.
 
 Historical V7 record follows.
 

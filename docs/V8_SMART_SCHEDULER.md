@@ -1,6 +1,6 @@
 # ChronoPlan V8.0 Ultra — Smart Auto Scheduler
 
-**Release branch only.** The live Main and Logic V7 sites and their shared academic records have not been changed by this release. No migration, room seeding, cron or worker deployment happens by pushing the branch. Do not merge to main before staging and explicit deployment approval.
+**V8 is live on both editions.** Reviewed migrations 036–039 are present in the existing shared Supabase project, separately named gateways are active, and actual deployed assets were verified. Existing academic rows and permissions were preserved; no room data was seeded, no scheduling Cron was enabled, and no real timetable publication was attempted. For future upgrades use a new release branch and verify staging before deployment.
 
 ## 1. Configure rooms by branch and building
 
@@ -40,14 +40,14 @@ The scheduler atomically claims at most one run per organisation/week regardless
 
 ## 5. Safe upgrade
 
-- On the current shared V7 project, 035 is already applied. Check recorded migrations and exact schema before applying 036, 037, 038 and 039, one time, in sequence. Both V8 repos contain identical common migration files. New independent projects apply all included SQL files in numeric order; 035 provides separate native job storage.
+- On the existing shared project, 035 and 036–039 are already applied. Do not rerun them. For an older V7 installation, inspect recorded migrations before applying only the missing files once in sequence. Both V8 repos contain identical common migration files. New independent projects apply all included SQL files in numeric order; 035 provides separate native job storage.
 - `036_v8_building_rooms.sql`: building column, scoped room range preview/apply and verified room policy guard; historical records retained.
 - `037_v8_weekly_automation.sql`: optional per-organisation engine choice, durable due-run ledger, manager review notifications, dedup and worker guards. Disabled by default; no scheduled Cron registration.
 - `038_v8_weekly_context.sql`: editor-scoped read-only next-week planning snapshot. It uses current master records and previous published entries to avoid relying on truncated browser query pages.
 - `039_v8_session_eligibility.sql`: manager-only exact missing batch-subject linkage RPC, no automatic eligibility or weakened session constraints.
 - Keep Main's endpoint **scheduler-proxy** (Python service bridge). Use Logic's separate **logic-scheduler-proxy** (native). For standalone fresh Logic, use this isolated endpoint for V8 and build with `VITE_SCHEDULER_FUNCTION=logic-scheduler-proxy`; the old standalone native scheduler-proxy remains for V7 manual compatibility only. Never deploy over Main with Logic code.
 - Preserve current auth URL configuration, tenant permissions, existing published data and credentials. Do not expose server keys to frontend builds or repo files. Configure optional Cron only after successfully testing both gateway versions and the database migration in isolated staging.
-- After explicit owner approval, deploy in dependency order: reviewed database migration, updated named gateway(s), then frontend releases. Existing Main branch auto-deploy and Logic manual Pages publish rules differ; Pages jobs are blocked on non-main refs. A branch push is not a deployment.
+- After explicit owner approval, deploy in dependency order: reviewed database migration, updated named gateway(s), then frontend releases. Existing Main branch auto-deploy and Logic manual Pages publish rules differ; Pages jobs are blocked on non-main refs. A non-main branch push is not a deployment.
 - Test on a dedicated fictional organisation: Head Office range 1–12, separate Khajanchi rooms, room capacity and combined blocks, teacher leave and workload, one-click generation, review and explicit publish, same-week cross-engine dedup, stale edit protection and tenant isolation. Full real data/hosted cron/real account acceptance remains unverified until explicitly staged.
 
 Historical V7 features, custom branding, teacher login, six timetable views, exports, public links, examination planning and backups remain available.

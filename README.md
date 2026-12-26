@@ -1,6 +1,6 @@
 # ChronoPlan V8.0 Ultra — Main Edition (Python + OR-Tools CP-SAT)
 
-**Smart Auto Scheduler release branch; not deployed.** The [live V7 site](https://rahul-gkp.github.io/ChronoPlan/) remains unchanged. This branch adds a simplified next-week generator, branch/building classroom management, and review-only scheduled weekly drafts. [See the V8 operator and deployment guide](docs/V8_SMART_SCHEDULER.md) before enabling automation.
+**Smart Auto Scheduler V8 is live:** [Open Main Edition](https://rahul-gkp.github.io/ChronoPlan/). Verified deployment uses reviewed migrations 036–039 and the existing shared database. [V8 operator guide](docs/V8_SMART_SCHEDULER.md) and [deployment checkpoint](PROJECT_PROGRESS.md) explain the next-week generator, branch/building rooms and optional review-only automation. No live Cron was enabled.
 
 Independent timetable and academic scheduling for Indian coaching institutes and schools. Uses the existing independent Python/OR-Tools scheduling service and durable authenticated Supabase Edge gateway. The solver implementation is retained; the shared staged controller orchestrates branch jobs.
 
@@ -15,7 +15,7 @@ Independent timetable and academic scheduling for Indian coaching institutes and
 - [Administrator guide](docs/ADMIN_GUIDE.md) and [teacher guide](docs/TEACHER_GUIDE.md)
 - Focused docs for rules, examinations, staff requests, reports, backup/history and export designer.
 
-No integrations with TeachPlan, GenWork or external AI models. The live V7 deployment remains untouched. This branch is a release candidate, not a production certification.
+No integrations with TeachPlan, GenWork or external AI models. The V8 deployment is live. Real institution account and schedule acceptance remain to be verified.
 
 ## Retained V7 customization documentation
 
