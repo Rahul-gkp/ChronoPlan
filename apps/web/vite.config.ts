@@ -12,7 +12,7 @@ function githubPagesFallback(base:string):Plugin{
  var base=${JSON.stringify(base)};
  var path=window.location.pathname;
  var relative=path.indexOf(base)===0?path.slice(base.length):"";
- if (/^(?:schedule|board)\\/[^/]+\\/[^/]+\\/?$/.test(relative)){
+ if (/^(?:schedule|board|master-schedule)\\/[^/]+\\/[^/]+\\/?$/.test(relative)){
   window.location.replace(base+"?__cp_path="+encodeURIComponent(path+window.location.search)+window.location.hash);
  }
 }());

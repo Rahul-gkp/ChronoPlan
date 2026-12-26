@@ -63,6 +63,7 @@ test('Responsive planner, master data and dashboard at 1440/390/360px',async()=>
    if(path==='/rest/v1/rpc/cp_member_role')return json('owner');
    if(path==='/rest/v1/rpc/cp_draft_history_state'){assert.deepEqual(req.postDataJSON(),{o:org,v:version});return json({canUndo:false,canRedo:false})}
    if(path==='/rest/v1/rpc/cp_list_public_batches')return json([]);
+   if(path==='/rest/v1/rpc/cp_get_master_link')return json(null);
    if(path==='/functions/v1/scheduler-proxy'){const body=req.postDataJSON();assert.equal(body.organizationId,org);if(body.action==='health'){healthRequests++;assert.equal(body.payload,undefined);return json({preferred:'primary',selected:'fallback',checkedAt:'2026-12-26T00:00:00Z',backends:[{id:'primary',state:'unavailable'},{id:'fallback',state:'ready'}]})}assert.equal(body.action,'list');assert.equal(body.payload.draftId,version);return json([])}
 
    if(path.startsWith('/rest/v1/')&&req.method()==='GET'&&!path.includes('/rpc/'))return json(fixture[path.split('/').at(-1)]||[]);

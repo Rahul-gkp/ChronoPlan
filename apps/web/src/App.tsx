@@ -15,6 +15,8 @@ const ImportCenter=lazy(()=>import('./ImportCenter'));
 const StudioReports=lazy(()=>import('./StudioReports'));
 const StudioOperations=lazy(()=>import('./StudioOperations'));
 const PublicSchedule=lazy(()=>import('./PublicSchedule'));
+const PublicMasterSchedule=lazy(()=>import('./PublicMasterSchedule'));
+const JoinTeacherInvite=lazy(()=>import('./JoinTeacherInvite'));
 const ReceptionBoard=lazy(()=>import('./ReceptionBoard'));
 const BoardLinks=lazy(()=>import('./BoardLinks'));
 const TeacherSchedule=lazy(()=>import('./TeacherSchedule'));
@@ -37,6 +39,7 @@ export default function App(){
  if(publicRoute){
   if(!configured)return <SetupRequired/>;
   if(publicRoute.kind==='invalid')return <div className="centered-card card"><h1>Invalid public link</h1></div>;
+  if(publicRoute.kind==='master-schedule')return <Suspense fallback={<Loader label="Loading master timetable…"/>}><PublicMasterSchedule slug={publicRoute.slug} token={publicRoute.token} week={new URLSearchParams(location.search).get('week')||undefined}/></Suspense>;
   if(publicRoute.kind==='board')return <Suspense fallback={<Loader label="Loading reception board…"/>}><ReceptionBoard slug={publicRoute.slug} token={publicRoute.token}/></Suspense>;
   return <Suspense fallback={<Loader label="Loading public timetable…"/>}><PublicSchedule slug={publicRoute.slug} token={publicRoute.token} week={new URLSearchParams(location.search).get('week')||undefined}/></Suspense>;
  }
@@ -72,6 +75,7 @@ function AuthenticatedApp(){
  useEffect(()=>{const fn=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setPalette(p=>!p)}if(e.key==='Escape'){setPalette(false);setDrawer(false)}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn)},[]);
  async function signOut(){if(!db||signingOutRef.current)return;signingOutRef.current=true;setSigningOut(true);try{const warning=await detachPushOnSignOut();const {error}=await db.auth.signOut();if(error)report(error.message);else if(warning)report(warning)}catch(e){report(String(e))}finally{signingOutRef.current=false;setSigningOut(false)}}
  async function copyAccount(){if(!session)return;try{await navigator.clipboard.writeText(session.user.id);report('Account ID copied')}catch{report('Account ID: '+session.user.id)}}
+ async function joinTeacher(id:string){await loadOrgs();setOrgId(id);setCreateOpen(false);go('teacher')}
  async function create(name:string,slug:string){const id=await rpc<string>('cp_create_organization',{n:name,s:slug});await loadOrgs();setOrgId(id);setCreateOpen(false);go('dashboard')}
  const themeButton=<button className="icon secondary theme-button" onClick={()=>setTheme(theme==='dark'?'light':'dark')} aria-label={theme==='dark'?'Use light mode':'Use dark mode'}>{theme==='dark'?<Sun size={19}/>:<Moon size={19}/>}</button>;
  const toastView=toast&&<div className="toast" role="status"><span>{toast}</span><button className="icon secondary" aria-label="Dismiss notification" onClick={()=>setToast('')}><X size={18}/></button></div>;
@@ -81,7 +85,7 @@ function AuthenticatedApp(){
  if(!session||recovery)return <><AuthScreen recovery={recovery} onRecoveryDone={()=>{setRecovery(false);history.replaceState(null,'',location.pathname);report('Password updated')}}/>{toastView}</>;
  if(!orgLoaded)return <Loader label="Loading your organisations…"/>;
  if(orgError)return <div className="centered"><div className="card centered-card"><Brand/><h1>Unable to load your organisations</h1><p role="alert" className="error">{orgError}</p><p>Confirm your Supabase migrations have run and your account has organisation access.</p><div className="toolbar"><button onClick={()=>void loadOrgs()}>Retry</button><button className="secondary" onClick={()=>void signOut()}>Sign out</button></div></div></div>;
- if(!orgList.length||createOpen)return <><div className="org-landing"><header><Brand/><div className="toolbar">{themeButton}<button className="secondary" onClick={()=>void signOut()}><LogOut size={16}/> Sign out</button></div></header><CreateOrganisation create={create} cancel={orgList.length?()=>setCreateOpen(false):undefined} report={report}/>{!orgList.length&&<div className="card join-workspace"><h2>Joining an existing organisation?</h2><p>Share your account ID with its owner. They can add this account to their organisation.</p><div className="inline-field"><input readOnly value={session.user.id} aria-label="Your account ID"/><button className="secondary" onClick={()=>void copyAccount()}>Copy ID</button></div><button className="secondary" onClick={()=>void loadOrgs()}>Check for organisation access</button></div>}</div>{toastView}</>;
+ if(!orgList.length||createOpen)return <><div className="org-landing"><header><Brand/><div className="toolbar">{themeButton}<button className="secondary" onClick={()=>void signOut()}><LogOut size={16}/> Sign out</button></div></header><Suspense fallback={<Loader label="Loading invitation form…"/>}><JoinTeacherInvite key={session.user.id} onJoined={joinTeacher} report={report}/></Suspense>{!orgList.length&&<div className="card join-workspace"><h2>Joining an existing organisation?</h2><p>Share your account ID with its owner. They can add this account to their organisation.</p><div className="inline-field"><input readOnly value={session.user.id} aria-label="Your account ID"/><button className="secondary" onClick={()=>void copyAccount()}>Copy ID</button></div><button className="secondary" onClick={()=>void loadOrgs()}>Check for organisation access</button></div>}<CreateOrganisation create={create} cancel={orgList.length?()=>setCreateOpen(false):undefined} report={report}/></div>{toastView}</>;
  if(!scopeKey||!org)return <Loader label="Selecting organisation…"/>;
  if(!roleResolved&&loadError)return <div className="centered"><div className="card centered-card"><h1>Unable to verify your role</h1><p className="error" role="alert">{loadError}</p><button onClick={()=>void loadRole()}>Try again</button><button className="secondary" onClick={()=>void signOut()}>Sign out</button></div></div>;
  if(!roleResolved)return <Loader label="Verifying workspace permissions…"/>;
@@ -119,7 +123,7 @@ function AuthenticatedApp(){
     <div className="topbar-left">
      <button className="icon secondary mobile-menu" aria-label="Open menu" aria-controls="workspace-sidebar" aria-expanded={drawer} onClick={()=>setDrawer(true)}><Menu size={21}/></button>
      {collapsed&&<button className="icon secondary desktop-expand" aria-label="Expand sidebar" aria-controls="workspace-sidebar" aria-expanded={!collapsed} onClick={()=>setCollapsed(false)}><PanelLeftOpen size={20}/></button>}
-     <div className="workspace-picker"><Building2 size={17}/><select aria-label="Current organisation" value={orgId} onChange={e=>switchOrganisation(e.target.value)}>{orgList.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}<option value="new">+ Create organisation</option></select><ChevronDown size={15}/></div>
+     <div className="workspace-picker"><Building2 size={17}/><select aria-label="Current organisation" value={orgId} onChange={e=>switchOrganisation(e.target.value)}>{orgList.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}<option value="new">+ Join / create organisation</option></select><ChevronDown size={15}/></div>
      <span className="breadcrumb"><ChevronRight size={14}/> <strong>{activeNav?.label}</strong></span>
     </div>
     <div className="toolbar topbar-actions"><button className="search-trigger secondary" aria-label="Find a page" onClick={()=>{setPalette(true);setQuery('')}}><Search size={19}/><span>Find a page</span><kbd>Ctrl K</kbd></button><span className="connection"><span className="pulse-dot"/> Online</span>{themeButton}<button className="icon secondary" aria-label="Open notifications" onClick={()=>go('notifications')}><Bell size={20}/></button></div>

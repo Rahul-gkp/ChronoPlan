@@ -97,7 +97,7 @@ supabase functions deploy push-dispatch --project-ref YOUR_DEDICATED_PROJECT_REF
 These functions intentionally perform their own request checks:
 
 - `push-config` authenticates the caller's access token using Supabase Auth
-  `getUser`; it returns only `{configured, publicKey}`, never private secrets.
+  `getUser`; it returns only `{state, configured, publicKey}`, never private secrets. V6 verifies that the configured P-256 private key derives the advertised public key, and distinguishes disabled delivery, invalid credentials and a mismatched key pair. Older frontends remain compatible. `ready` verifies settings only, not cron or provider acceptance.
 - `push-dispatch` allows **POST only** with an exact independent
   `X-Chronoplan-Dispatch-Secret` header; it uses a private service-role client
   and never accepts access tokens from public browsers as dispatch authority.
@@ -127,26 +127,237 @@ select jobid, jobname, schedule, active from cron.job
 where jobname = 'chronoplan-push-dispatch';
 ```
 
-If none exists and those Vault secrets are present, schedule this job:
+Before scheduling, check that each required Vault name exists exactly once
+without selecting its secret value. Check that untrusted API roles do not
+have read privileges on the decrypted Vault view or pg_net request queue:
+
+```sql
+select name, count(*) from vault.secrets
+where name in ('chronoplan_push_base_url','chronoplan_push_cron_secret')
+group by name;
+
+select r as role,
+       has_table_privilege(r, 'vault.decrypted_secrets', 'SELECT') as can_read_vault,
+       has_table_privilege(r, 'net.http_request_queue', 'SELECT') as can_read_pending_http
+from (values ('anon'), ('authenticated')) roles(r);
+```
+
+The privilege checks should both be false for each untrusted role. pg_net
+temporarily stores the decrypted secret header in its request queue. If the
+checks reveal unexpected access, review inherited/explicit grants with the
+database owner and restrict those sensitive objects before continuing; avoid
+broad privilege changes to unrelated schemas. See the [Supabase scheduling
+guide](https://supabase.com/docs/guides/functions/schedule-functions) for
+this warning. Never share a query result containing actual headers.
+
+If none exists and both Vault secrets are present, use the guarded job below.
+It skips HTTP invocations entirely when credentials are missing or ambiguous,
+or no active linked teacher has opted in. It does not enable delivery on its
+own. This guard reduces idle Edge invocation usage, especially in a new
+organisation with no consenting devices. A tenant with consenting teachers
+can still invoke once a minute; account for your project's quotas.
 
 ```sql
 select cron.schedule(
   'chronoplan-push-dispatch',
   '* * * * *',
   $job$
+    with settings as materialized (
+      select max(decrypted_secret) filter (
+               where name = 'chronoplan_push_base_url') as base_url,
+             max(decrypted_secret) filter (
+               where name = 'chronoplan_push_cron_secret') as cron_secret
+      from vault.decrypted_secrets
+      where name in ('chronoplan_push_base_url','chronoplan_push_cron_secret')
+      having count(*) filter (where name = 'chronoplan_push_base_url') = 1
+         and count(*) filter (where name = 'chronoplan_push_cron_secret') = 1
+    )
     select net.http_post(
-      url := (select decrypted_secret from vault.decrypted_secrets
-              where name = 'chronoplan_push_base_url')
-             || '/functions/v1/push-dispatch',
+      url := settings.base_url || '/functions/v1/push-dispatch',
       headers := jsonb_build_object(
         'Content-Type', 'application/json',
-        'X-Chronoplan-Dispatch-Secret',
-        (select decrypted_secret from vault.decrypted_secrets
-         where name = 'chronoplan_push_cron_secret')
+        'X-Chronoplan-Dispatch-Secret', settings.cron_secret
       ),
       body := '{}'::jsonb,
       timeout_milliseconds := 90000
-    );
+    )
+    from settings
+    where settings.base_url ~ '^https://[a-z0-9]+[.]supabase[.]co$'
+      and length(settings.cron_secret) between 32 and 256
+      and settings.cron_secret !~ '[[:space:]]'
+      and exists (
+        select 1
+        from public.push_consents c
+        join public.organization_members m
+          on m.organization_id = c.organization_id and m.user_id = c.user_id
+         and m.role = 'teacher'
+        join public.teacher_user_links l
+          on l.organization_id = c.organization_id and l.user_id = c.user_id
+        join public.teachers t
+          on t.organization_id = l.organization_id and t.id = l.teacher_id
+         and t.active
+      );
+  $job$
+);
+```
+
+When an older job already exists, inspect and replace that one job through
+the administrator's approved change workflow rather than creating another.
+With the guard, a quiet installation does not call the Edge Function; its
+cleanup and queue housekeeping resume when an eligible consent exists (with
+no consents, the jobs cascade away). If a paused installation retains old
+ineligible consents, review them and use the documented revocation workflow.
+
+Cron submits the request asynchronously; check the Edge Function aggregate
+results/logs rather than treating a pg_net request ID as delivery confirmation.
+Equivalent private scheduling infrastructure can POST once per minute using
+the same scoped header, without Supabase cron or a public client. Never
+schedule this function from a user's browser.
+
+Enable server delivery only when ready for an authorised test on one
+consenting test teacher/device. A normal cron tick queues only upcoming,
+assigned, published sessions whose start is within that device's lead
+window. It then claims at most 20 due jobs, sends with four-way bounded
+concurrency, checks fresh consent/publication immediately before delivery, and
+stops retrying when the class starts. Expiry is capped at the actual start
+or 15 minutes, whichever is sooner. Retry at most three claims; 404/410
+removes the dead device's consents. No private-network/unknown hosts or redirects
+are followed. SQL and the sender independently allowlist browser provider
+HTTPS domains (Google FCM, Mozilla Autopush, Apple Web Push, Microsoft WNS).
+An HTTP 2xx means accepted by provider, not guaranteed display on a phone.
+
+### 4. End-to-end staging device checklist (requires separate authorization)
+
+The setup above does **not** deliver a test by itself. Keep delivery disabled
+until the owner approves an isolated staging fixture and one consenting
+device. Use no real institution data and no real teacher contact details.
+
+- With delivery disabled, sign in as a fictional linked active teacher. Open
+  Notifications. Confirm the panel says delivery is paused, shows the
+  browser permission/worker separately, and does not prompt or enrol
+  automatically. The in-app inbox still works. Confirm an unauthenticated
+  config request is rejected, wrong cron secret is forbidden and valid
+  secret with delivery disabled returns unavailable without claiming jobs.
+- Verify the consent and reminder tables are not directly readable by
+  browser roles. Check the one cron job is active, and that its guarded
+  query submits no HTTP request while no eligible consents exist.
+- Configure the complete matching VAPID key pair and matching independent
+  cron secret. Correct any invalid-key diagnostic; do not bypass it.
+  The provider status says **Not verified here**, even after setup.
+  Observe actual delivery separately. The panel never runs a test notification.
+- For the authorized test only, publish a fictional teacher's scheduled
+  class far enough ahead to complete setup (e.g. 10 minutes), with no other
+  consenting accounts in the isolated project. Set `CHRONOPLAN_PUSH_ENABLED`
+  true and enable the guarded cron. Open the production HTTPS frontend in a
+  supported browser (on iOS use the installed Home Screen app).
+- Click Enable class reminders, approve the browser permission, choose a
+  lead within the class window, refresh and verify the linked device/key
+  status. Close the tab while remaining signed in. Observe at most one
+  generic upcoming-class notification containing local start time only,
+  before the class. Verify clicking it opens the teacher timetable, not
+  a public link or an unrelated account. Record provider acceptance
+  separately from actual display. Do not capture endpoint or credential
+  values in screenshots or reports.
+- Verify a revoked device does not receive subsequent reminders: disable
+  for the workspace, refresh, and schedule another fictional class; the
+  private queue must not claim that device. Sign out and confirm current
+  device detach. If testing key rotation, use a second throwaway key pair,
+  observe the stale-key diagnostic before any enable attempt, then detach
+  the device and re-enrol only if explicitly approved.
+- For rollback, pause delivery and unschedule the one cron job. Revoke the
+  test device and remove/archive fictional test records according to the
+  staging plan. Do not automatically activate or send on the live
+  organisation. A real provider acceptance/display result remains open
+  until this checklist is actually completed.
+
+Review aggregate queue counts without exporting private device details:
+
+```sql
+select state, count(*) from public.push_reminder_jobs group by state;
+select count(*) as consenting_devices from public.push_consents;
+select jobname, schedule, active from cron.job
+where jobname = 'chronoplan-push-dispatch';
+```
+
+These are administrator diagnostics, not public RPCs. A `sent` row means
+provider acceptance; it does not promise OS notification display.
+
+### 5. Revoke, sign out and pause
+
+Users can disable the current browser's consent for just one organisation.
+Other consenting organisations on that same physical browser keep their own
+settings; when none remain, the subscription can be unsubscribed in the browser.
+Sign-out detaches the current physical endpoint from that account and its
+organisation consents; deleting a membership cascades its consent. Provider
+expiry also invalidates a device. The private queue has foreign keys to the
+consents; revocation invalidates already-claimed jobs upon the next delivery
+check. A provider request already in flight at revocation cannot be recalled.
+
+To pause server-wide delivery, immediately set
+`CHRONOPLAN_PUSH_ENABLED=false` and disable the one scheduled cron job:
+
+```sql
+select cron.unschedule(jobid)
+from cron.job where jobname = 'chronoplan-push-dispatch';
+```
+
+Workers use a two-minute leased claim with `SKIP LOCKED`; due jobs are
+unique by organisation/member/device/UTC start minute, including republished
+unchanged class starts. The displayed minute key deliberately avoids duplicate
+reminders if cloning removes fractional seconds. Sent jobs are not requeued
+for unchanged time. A worker crash after provider acceptance but before
+recording success can cause an at-least-once provider retry; the stable
+notification tag is intended to replace that reminder on the device rather
+than stack duplicate notifications. Exactly-once provider delivery cannot
+be guaranteed. Old queue records beyond 30 days are pruned on dispatcher runs.
+
+## RPC/API contract
+
+| RPC (authenticated unless stated) | Purpose |
+|---|---|
+| `cp_set_board_link(o,b,enabled)` / `cp_list_board_links(o)` | Manager-only branch bearer creation, revoke/list |
+| `cp_public_board(slug,token)` | Anonymous safe current/upcoming published branch snapshot, or null |
+| `cp_teacher_public_links(o)` | Linked active teacher only; same-org enabled batch links |
+| `cp_push_status(o,endpoint)` | Own device/organisation state, no endpoint or key returned |
+| `cp_push_subscribe(o,endpoint,p256dh,auth_key,minutes)` | Explicit opt-in/update current device lead |
+| `cp_push_unsubscribe(o,endpoint)` | Revoke own current device's consent in one organisation |
+| `cp_push_detach_device(endpoint)` | Remove own current physical endpoint from all its orgs |
+| `cp_push_queue_due`, `cp_push_claim_due`, `cp_push_job_payload`, `cp_push_finish` | Private service-role worker only |
+
+## Isolated verification
+
+From the project root after installing the test fixture dependency:
+
+```sh
+node tests/db/push-board.test.mjs
+node --test tests/db/push-policy.test.mjs
+```
+
+Synthetic PostgreSQL checks use simulated hosted default grants:
+tenant/role isolation, board scope and revocation, hidden/draft/contacts/room
+redaction, teacher directory, subscription ownership/consent, HTTPS provider
+validation, service-only queue, one claim and dedup on republish, per-org
+revocation, expired devices, cancelled classes, retry backoff and stale-lease
+rejection. Policy tests cover endpoint and secret validation, cryptographic
+VAPID pair validation, TTL/status categories, mock-only network
+routing with redirects disabled. No provider network requests, real push key
+installation, live database changes, cron creation or Edge deployment were
+performed by these tests.
+
+      and length(settings.cron_secret) between 32 and 256
+      and settings.cron_secret !~ '[[:space:]]'
+      and exists (
+        select 1
+        from public.push_consents c
+        join public.organization_members m
+          on m.organization_id = c.organization_id and m.user_id = c.user_id
+         and m.role = 'teacher'
+        join public.teacher_user_links l
+          on l.organization_id = c.organization_id and l.user_id = c.user_id
+        join public.teachers t
+          on t.organization_id = l.organization_id and t.id = l.teacher_id
+         and t.active
+      );
   $job$
 );
 ```
@@ -220,12 +431,13 @@ node tests/db/push-board.test.mjs
 node --test tests/db/push-policy.test.mjs
 ```
 
-23 synthetic PostgreSQL checks pass with simulated hosted default grants:
+Synthetic PostgreSQL checks use simulated hosted default grants:
 tenant/role isolation, board scope and revocation, hidden/draft/contacts/room
 redaction, teacher directory, subscription ownership/consent, HTTPS provider
 validation, service-only queue, one claim and dedup on republish, per-org
-revocation, expired devices, cancelled classes. Four policy tests pass:
-endpoint and secret validation, TTL/status categories, mock-only network
+revocation, expired devices, cancelled classes, retry backoff and stale-lease
+rejection. Policy tests cover endpoint and secret validation, cryptographic
+VAPID pair validation, TTL/status categories, mock-only network
 routing with redirects disabled. No provider network requests, real push key
 installation, live database changes, cron creation or Edge deployment were
 performed by these tests.

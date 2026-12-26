@@ -142,6 +142,7 @@ function createStageFixture(){
    if(path.startsWith('/rest/v1/rpc/')&&transitions[name]){
     versionCheck(b);assert.equal(version.state,transitions[name][0]);version.state=transitions[name][1];version.revision++;return json(name==='cp_review'?null:version.revision);
    }
+   if(path==='/rest/v1/rpc/cp_get_master_link'){assert.equal(b.o,orgId);return json(null)}
    if(path==='/rest/v1/rpc/cp_list_public_batches'){assert.equal(b.o,orgId);return json(linkEnabled?[{batchId:ids.batch,token:publicToken,enabled:true}]:[])}
    if(path==='/rest/v1/rpc/cp_set_public_batch'){assert.equal(b.o,orgId);assert.equal(b.b,ids.batch);linkEnabled=b.enabled;return json(linkEnabled?publicToken:null)}
    if(path==='/rest/v1/rpc/cp_public_schedule'){assert.equal(b.slug,org.slug);assert.equal(b.token,publicToken);return json(linkEnabled&&version?.state==='published'&&(!b.w||b.w===week)?publicSnapshot():null)}
