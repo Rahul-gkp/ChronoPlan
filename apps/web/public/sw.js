@@ -2,7 +2,7 @@
 // Other GitHub Pages projects and private/authenticated API responses are not cached.
 const BASE=new URL(self.registration.scope);
 const PREFIX='chronoplan-static:'+BASE.pathname+':';
-const CACHE=PREFIX+'v5-4';
+const CACHE=PREFIX+'v7-main';
 const scoped=path=>new URL(path,BASE).href;
 const ROOT=BASE.href;
 const SHELL=[ROOT,scoped('manifest.webmanifest'),scoped('icon-192.png'),scoped('icon-512.png')];

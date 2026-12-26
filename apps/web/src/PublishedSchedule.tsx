@@ -1,3 +1,4 @@
+import {useLocale,LanguageToggle} from './v7Locale';
 import {useEffect,useState,useRef} from 'react';
 import {Printer,Share2,WifiOff} from 'lucide-react';
 import {rpc} from './api';
@@ -19,6 +20,7 @@ async function cache(mode:'readonly'|'readwrite',key:string,value?:Stored|null){
  });
 }
 export function PublishedSchedule({scope,slug,token,o,week}:{scope:'public'|'teacher';slug?:string;token?:string;o?:string;week?:string}){
+ const {t}=useLocale();
  const [selectedWeek,setSelectedWeek]=useState(week??''),[snapshot,setSnapshot]=useState<PublishedSnapshot|null>(null),[offlineAt,setOfflineAt]=useState(''),[checkedAt,setCheckedAt]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(true);
  const now=usePlannerClock();
  const guard=useRef(0);const cacheKey=`${APP_BASE_PATH==='/'?'':APP_BASE_PATH+':'}${slug??''}:${token??''}:${selectedWeek||'latest'}`;
@@ -43,9 +45,9 @@ export function PublishedSchedule({scope,slug,token,o,week}:{scope:'public'|'tea
  const start=snapshot?.weekStart??(selectedWeek||monday());
  const lessons:PortalLesson[]=(snapshot?.entries??[]).map(e=>({id:e.id,title:e.title,subject:e.subject,start:e.start,end:e.end,status:e.status,type:e.type,detail:[e.branch,scope==='teacher'?e.batchNames.join(', '):'',e.teacherNames.join(', '),e.roomNames.length?'Room: '+e.roomNames.join(', '):'']}));
  return <main className={'portal-scope '+(scope==='public'?'public-schedule':'teacher-schedule')}>
-  <PortalHero title={snapshot?.organization??(scope==='public'?'Student timetable':'My timetable')} subtitle={[snapshot?.batch||snapshot?.teacher||'Weekly academic schedule',snapshot?.branch].filter(Boolean).join(' · ')} entries={lessons} now={now} stale={!!offlineAt} available={!!snapshot}>{scope==='public'&&<button className="secondary" onClick={()=>void share()}><Share2 size={16}/> Share</button>}{snapshot&&<button onClick={()=>window.print()}><Printer size={16}/> Print / PDF</button>}</PortalHero>
+  <PortalHero title={snapshot?.organization??t(scope==='public'?'Student timetable':'My timetable')} subtitle={[snapshot?.batch||snapshot?.teacher||'Weekly academic schedule',snapshot?.branch].filter(Boolean).join(' · ')} entries={lessons} now={now} stale={!!offlineAt} available={!!snapshot}><LanguageToggle/>{scope==='public'&&<button className="secondary" onClick={()=>void share()}><Share2 size={16}/>{t("Share")}</button>}{snapshot&&<button onClick={()=>window.print()}><Printer size={16}/>{t("Print / PDF")}</button>}</PortalHero>
   <PortalWeekNav value={selectedWeek||start} weekStart={start} onWeek={setSelectedWeek} onCurrent={()=>setSelectedWeek('')} currentLabel="Current week" meta={snapshot?<><strong>Week of {snapshot.weekStart} · Published {new Date(snapshot.publishedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})}</strong>{checkedAt&&!offlineAt&&<span>Last checked {new Date(checkedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} (IST)</span>}</>:'Only the approved, published timetable is displayed.'}/>
   {offlineAt&&<div className="portal-alert portal-alert-stale" role="status"><WifiOff size={18}/><span>Offline copy saved {new Date(offlineAt).toLocaleString('en-IN')}. It may no longer reflect the latest timetable or link status; reconnect to refresh.</span></div>}
-  {loading&&!snapshot?<div className="portal-card empty">Loading timetable…</div>:error?<div className="portal-card empty" role="status">{error}</div>:snapshot&&<PortalAgenda weekStart={snapshot.weekStart} entries={lessons} now={now}/>}
+  {loading&&!snapshot?<div className="portal-card empty">{t("Loading timetable…")}</div>:error?<div className="portal-card empty" role="status">{error}</div>:snapshot&&<PortalAgenda weekStart={snapshot.weekStart} entries={lessons} now={now}/>}
  </main>
 }

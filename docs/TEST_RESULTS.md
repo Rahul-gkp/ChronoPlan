@@ -1,3 +1,5 @@
+> **V6 reference:** for V7 use V7_DEPLOYMENT.md, V7_FEATURES.md and V7_TEST_RESULTS.md. This material describes the prior release; do not reuse live credentials or treat historical verification as V7 evidence.
+
 # Verification and acceptance status
 
 Dates: 25–26 December 2026 IST. Isolated development workspace and dedicated hosted ChronoPlan staging, exclusively fictional data. This is not a live institution deployment or commercial release certification.

@@ -1,0 +1,257 @@
+{
+  "weekStart": "2027-01-04",
+  "timezone": "Asia/Kolkata",
+  "branches": [
+    {
+      "id": "HO",
+      "name": "HO",
+      "code": "HO",
+      "active": true,
+      "open": "08:00",
+      "close": "17:00"
+    },
+    {
+      "id": "KH",
+      "name": "KH",
+      "code": "KH",
+      "active": true,
+      "open": "08:00",
+      "close": "17:00"
+    }
+  ],
+  "teachers": [
+    {
+      "id": "A",
+      "name": "A",
+      "code": "A",
+      "active": true,
+      "subjectIds": [
+        "P"
+      ],
+      "batchIds": [
+        "B1",
+        "B2",
+        "B3"
+      ],
+      "branchIds": [
+        "HO",
+        "KH"
+      ],
+      "weeklyOffs": [],
+      "maxDailyLectures": 4,
+      "maxWeeklyLectures": 20,
+      "maxDailyMinutes": 300,
+      "maxConsecutive": 3,
+      "minBreakMinutes": 0,
+      "substituteEligible": true
+    },
+    {
+      "id": "I",
+      "name": "I",
+      "code": "I",
+      "active": true,
+      "subjectIds": [],
+      "batchIds": [
+        "B2"
+      ],
+      "branchIds": [
+        "HO"
+      ],
+      "weeklyOffs": [],
+      "maxDailyLectures": 4,
+      "maxWeeklyLectures": 20,
+      "maxDailyMinutes": 300,
+      "maxConsecutive": 3,
+      "minBreakMinutes": 0,
+      "substituteEligible": false
+    }
+  ],
+  "batches": [
+    {
+      "id": "B1",
+      "name": "B1",
+      "code": "B1",
+      "active": true,
+      "branchId": "HO",
+      "courseId": null,
+      "strength": 20,
+      "subjectIds": [
+        "P"
+      ],
+      "operatingDays": [
+        1
+      ],
+      "maxDailyClasses": 5
+    },
+    {
+      "id": "B2",
+      "name": "B2",
+      "code": "B2",
+      "active": true,
+      "branchId": "HO",
+      "courseId": null,
+      "strength": 20,
+      "subjectIds": [
+        "P"
+      ],
+      "operatingDays": [
+        1
+      ],
+      "maxDailyClasses": 5
+    },
+    {
+      "id": "B3",
+      "name": "B3",
+      "code": "B3",
+      "active": true,
+      "branchId": "KH",
+      "courseId": null,
+      "strength": 20,
+      "subjectIds": [
+        "P"
+      ],
+      "operatingDays": [
+        1
+      ],
+      "maxDailyClasses": 5
+    }
+  ],
+  "subjects": [
+    {
+      "id": "P",
+      "name": "P",
+      "code": "P",
+      "active": true
+    }
+  ],
+  "rooms": [],
+  "slots": [
+    {
+      "id": "s0",
+      "branchId": "HO",
+      "label": "Slot 0",
+      "startTime": "09:00",
+      "endTime": "10:00",
+      "days": [
+        1
+      ]
+    },
+    {
+      "id": "s1",
+      "branchId": "HO",
+      "label": "Slot 1",
+      "startTime": "10:00",
+      "endTime": "11:00",
+      "days": [
+        1
+      ]
+    },
+    {
+      "id": "s2",
+      "branchId": "KH",
+      "label": "Slot 2",
+      "startTime": "10:10",
+      "endTime": "11:10",
+      "days": [
+        1
+      ]
+    },
+    {
+      "id": "s3",
+      "branchId": "KH",
+      "label": "Slot 3",
+      "startTime": "11:30",
+      "endTime": "12:30",
+      "days": [
+        1
+      ]
+    }
+  ],
+  "sessionTypes": [
+    {
+      "id": "LEC",
+      "name": "LEC",
+      "code": "regular",
+      "color": "#4f46e5",
+      "teacherRequired": true,
+      "roomRequired": false,
+      "batchRequired": true,
+      "blocksResources": true,
+      "countsWorkload": true,
+      "studentVisible": true
+    },
+    {
+      "id": "EXAM",
+      "name": "EXAM",
+      "code": "exam",
+      "color": "#4f46e5",
+      "teacherRequired": true,
+      "roomRequired": false,
+      "batchRequired": true,
+      "blocksResources": true,
+      "countsWorkload": true,
+      "studentVisible": true
+    }
+  ],
+  "availability": [],
+  "requirements": [
+    {
+      "id": "a-combined",
+      "batchIds": [
+        "B1",
+        "B2"
+      ],
+      "subjectId": "P",
+      "branchId": "HO",
+      "count": 1,
+      "durationMinutes": 60,
+      "priority": 1
+    },
+    {
+      "id": "b-other",
+      "batchIds": [
+        "B3"
+      ],
+      "subjectId": "P",
+      "branchId": "KH",
+      "count": 1,
+      "durationMinutes": 60,
+      "priority": 1
+    }
+  ],
+  "existing": [
+    {
+      "id": "locked-exam",
+      "branchId": "HO",
+      "subjectId": null,
+      "batchIds": [
+        "B2"
+      ],
+      "teacherIds": [
+        "I"
+      ],
+      "roomIds": [],
+      "typeId": "EXAM",
+      "title": "Locked fictional exam",
+      "start": "2027-01-04T10:00:00+05:30",
+      "end": "2027-01-04T11:00:00+05:30",
+      "locked": true,
+      "status": "scheduled"
+    }
+  ],
+  "travel": [
+    {
+      "fromBranchId": "HO",
+      "toBranchId": "KH",
+      "minutes": 30
+    },
+    {
+      "fromBranchId": "KH",
+      "toBranchId": "HO",
+      "minutes": 30
+    }
+  ],
+  "roomsRequired": false,
+  "timeLimitSeconds": 12,
+  "revision": 0
+}

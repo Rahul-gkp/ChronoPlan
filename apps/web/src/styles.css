@@ -576,3 +576,8 @@ button.session:not(:disabled):hover{background:var(--accent-soft);box-shadow:non
  .metric{padding:10px 11px}
  .metric-top>span{font-size:10.5px}
 }
+
+/* V7 language selector; data labels remain in their authoritative original text. */
+.cp-language{width:auto;min-width:54px;max-width:83px;padding:5px 7px;border:1px solid var(--border,#e5e7eb);border-radius:8px;font-size:13px;background:var(--card,#fff);color:var(--text,#111827)}
+@media(max-width:400px){.cp-language{font-size:11px;min-width:42px;padding:4px;max-width:52px}}
+@media print{.cp-language{display:none!important}}

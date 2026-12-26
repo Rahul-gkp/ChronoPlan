@@ -1,0 +1,27 @@
+.v7-exams .exam-form{border:none;padding:0;margin:0;min-width:0}
+.v7-exams .exam-resource-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:16px 0}
+.v7-exams .exam-choices{min-width:0;margin:0;padding:10px;border:1px solid var(--line);border-radius:10px}
+.v7-exams .exam-choices legend{padding:0 5px;font-weight:650}
+.v7-exams .exam-choice-list{display:grid;gap:7px;max-height:240px;overflow:auto}
+.v7-exams .exam-choice-list label{display:flex;align-items:flex-start;gap:8px;min-width:0;padding:5px}
+.v7-exams .exam-choice-list input{width:auto;min-width:16px;flex:0 0 auto;margin:3px 0}
+.v7-exams .exam-choice-list small{display:block;color:var(--muted);font-weight:400;overflow-wrap:anywhere}
+.v7-exams .exam-option-blocked{opacity:.72}
+.v7-exams .exam-review{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:14px;display:grid;gap:7px}
+.v7-exams .exam-review strong{display:flex;align-items:center;gap:8px}
+.v7-exams .exam-review p{margin:0;overflow-wrap:anywhere}
+.v7-exams .exam-review button{justify-self:start}
+.v7-exams .exam-scope{font-size:.85rem;color:var(--muted)}
+.v7-exams .exam-table{min-width:950px}
+@media(max-width:760px){.v7-exams .exam-table{min-width:0}}
+@media print{
+ .v7-exams .exam-print-hide,.v7-exams .sec-hero-actions{display:none!important}
+ .v7-exams .sec-hero,.v7-exams .exam-print-results{background:white!important;color:black!important;border:0!important;box-shadow:none!important;padding:0!important}
+ .v7-exams .exam-table{display:table!important;min-width:0!important;width:100%!important;table-layout:fixed;font-size:8pt}
+ .v7-exams .exam-table thead{display:table-header-group!important}
+ .v7-exams .exam-table tbody{display:table-row-group!important}
+ .v7-exams .exam-table tr{display:table-row!important;break-inside:avoid}
+ .v7-exams .exam-table th:not(.exam-print-hide),.v7-exams .exam-table td:not(.exam-print-hide){display:table-cell!important;color:#111!important;padding:3px!important;overflow-wrap:anywhere;vertical-align:top}
+ .v7-exams .exam-table td::before{display:none!important}
+ .v7-exams .sec-table-wrap{overflow:visible!important}
+}
