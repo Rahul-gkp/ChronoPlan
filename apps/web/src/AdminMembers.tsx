@@ -1,6 +1,7 @@
 import {useState,useEffect,useRef} from 'react';
 import {UserPlus,Shield,Link2,Trash2,Search,Users,UserRound,Info,GraduationCap} from 'lucide-react';
 import {rpc,rows,type Row} from './api';
+import TeacherInvitePanel from './TeacherInvitePanel';
 import {EmptyState,humanize,Metric,PanelHeader,Pill,SectionHero} from './secondary-ui';
 
 const roleOptions=['academic_manager','branch_manager','operator','teacher','viewer'];
@@ -17,8 +18,9 @@ export default function AdminMembers({o,report}:{o:string;report:(s:string)=>voi
   let memberSaved=false;
   try{
    const uid=user.trim();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uid))throw Error('Enter the existing account UUID from its account page.');
-   await rpc('cp_set_member',{o,u:uid,r:role});memberSaved=true;
-   if(role==='teacher'&&teacher)await rpc('cp_teacher_link',{o,u:uid,t:teacher});
+   if(role==='teacher'&&teacher)await rpc('cp_save_teacher_member',{o,u:uid,t:teacher});
+   else await rpc('cp_set_member',{o,u:uid,r:role});
+   memberSaved=true;
    if(current.current.org===o){await load();report('Member saved');setUser('');setRole('operator');setTeacher('')}
   }catch(e){if(current.current.org===o){if(memberSaved){await load();report('Member role saved, but teacher linking failed. Review the member and retry linking: '+String(e))}else report(String(e))}}finally{if(current.current.org===o)setBusy('')}
  }
@@ -29,6 +31,7 @@ export default function AdminMembers({o,report}:{o:string;report:(s:string)=>voi
  return <section className="cp-secondary">
   <SectionHero eyebrow="Access administration" title="Members & roles" description="Give existing accounts access to this organisation only. Manage permissions and link verified teacher accounts." icon={Shield}/>
   <div className="sec-metrics"><Metric icon={Users} label="Organisation members" value={(loading||loadError)&&!members.length?'—':members.length} tone="blue" caption="Accounts with access"/><Metric icon={Shield} label="Owners" value={(loading||loadError)&&!members.length?'—':members.filter(m=>m.role==='owner').length} tone="violet" caption="Protected owner role"/><Metric icon={GraduationCap} label="Teacher links" value={(loading||loadError)&&!members.length?'—':links.length} tone="mint" caption="Verified account assignments"/></div>
+  {!loading&&!loadError&&<TeacherInvitePanel key={o} o={o} teachers={teachers} links={links} report={report}/>}
   <div className="sec-panel" ref={formRef}><PanelHeader title={isUpdate?'Update member':'Add a member'} description="Ask the person to create their own account and share their account UUID. This operation does not email or create a password." icon={UserPlus}/>
    <form className="sec-form" onSubmit={e=>{e.preventDefault();void save()}}><label>Account UUID<input required value={user} onChange={e=>setUser(e.target.value)} placeholder="Existing user ID" autoComplete="off" spellCheck={false}/></label><label>Role<select aria-label="Role" value={role} onChange={e=>{setRole(e.target.value);if(e.target.value!=='teacher')setTeacher('')}}>{roleOptions.map(r=><option key={r} value={r}>{humanize(r)}</option>)}</select></label>{role==='teacher'&&<label className="sec-span">Link verified teacher<select aria-label="Link verified teacher" value={teacher} onChange={e=>setTeacher(e.target.value)}><option value="">Link later</option>{teachers.filter(t=>t.active).map(t=><option value={t.id} key={t.id}>{t.name} ({t.code})</option>)}</select></label>}
     <div className="sec-callout"><Info size={17}/><p>Branch manager and viewer access remains restricted until scoped permissions are configured. Never share an owner login.</p></div>
