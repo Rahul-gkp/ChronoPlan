@@ -52,7 +52,7 @@ test('Responsive planner, master data and dashboard at 1440/390/360px',async()=>
  try{
  for(const spec of [{width:1440,height:1050,label:'Desktop'},{width:390,height:844,label:'Mobile'},{width:360,height:800,label:'360px'}]){
   const ctx=await b.newContext({viewport:{width:spec.width,height:spec.height},deviceScaleFactor:1,serviceWorkers:'block'});
-  const errors=[];const blocked=[];
+  const errors=[];const blocked=[];let healthRequests=0;
   const cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'authorization,apikey,content-type,x-client-info,prefer,x-supabase-api-version,range,range-unit,accept-profile,content-profile','access-control-expose-headers':'content-range'};
   await ctx.route('**/*',async r=>{
    const req=r.request(),u=new URL(req.url());if(u.origin===origin)return r.continue();if(u.origin!==mockOrigin){blocked.push('other origin');return r.abort()}
@@ -62,7 +62,8 @@ test('Responsive planner, master data and dashboard at 1440/390/360px',async()=>
    if(path==='/auth/v1/user')return json(user);
    if(path==='/rest/v1/rpc/cp_member_role')return json('owner');
    if(path==='/rest/v1/rpc/cp_draft_history_state'){assert.deepEqual(req.postDataJSON(),{o:org,v:version});return json({canUndo:false,canRedo:false})}
-   if(path==='/functions/v1/scheduler-proxy'){const body=req.postDataJSON();assert.equal(body.organizationId,org);assert.equal(body.action,'list');assert.equal(body.payload.draftId,version);return json([])}
+   if(path==='/rest/v1/rpc/cp_list_public_batches')return json([]);
+   if(path==='/functions/v1/scheduler-proxy'){const body=req.postDataJSON();assert.equal(body.organizationId,org);if(body.action==='health'){healthRequests++;assert.equal(body.payload,undefined);return json({preferred:'primary',selected:'fallback',checkedAt:'2026-12-26T00:00:00Z',backends:[{id:'primary',state:'unavailable'},{id:'fallback',state:'ready'}]})}assert.equal(body.action,'list');assert.equal(body.payload.draftId,version);return json([])}
 
    if(path.startsWith('/rest/v1/')&&req.method()==='GET'&&!path.includes('/rpc/'))return json(fixture[path.split('/').at(-1)]||[]);
    blocked.push(path);return json({message:'Synthetic fixture only'},400);
@@ -117,6 +118,14 @@ test('Responsive planner, master data and dashboard at 1440/390/360px',async()=>
   await p.getByRole('heading',{name:'New record'}).waitFor();await p.getByLabel('Name',{exact:true}).fill('Example branch');
   await width('Master form');await p.getByRole('button',{name:'Close editor'}).click();
   await next('Reports').click();await p.getByRole('heading',{name:/reports/i}).first().waitFor();await width('Reports');
+  if(spec.width<600)await p.getByRole('button',{name:'More',exact:true}).click();
+  await p.getByRole('navigation',{name:'Workspace navigation'}).getByRole('button',{name:'Settings',exact:true}).click();
+  await p.getByRole('heading',{name:'Scheduler connection'}).waitFor();
+  assert.equal(healthRequests,0,'no automatic worker wake-up');
+  await p.getByRole('button',{name:'Check connection'}).click();
+  await p.getByText('Worker ready',{exact:true}).waitFor();
+  assert.equal(healthRequests,1);
+  assert.ok(await p.getByText('Unavailable',{exact:true}).isVisible());await width('Scheduler connection');
   assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
   await ctx.close();
  }
