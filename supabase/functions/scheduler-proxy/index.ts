@@ -1,4 +1,5 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.121.0';
+import {readRemoteConfig,selectRemote,schedulerHealth,type RemoteConfig} from './remote.ts';
 
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,x-client-info,apikey,content-type','Access-Control-Allow-Methods':'POST,OPTIONS'};
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json'}});
@@ -51,14 +52,7 @@ function safeEqual(a:string,b:string){
  if(!x.length||!y.length||x.length!==y.length)return false;
  let diff=0;for(let i=0;i<x.length;i++)diff|=x[i]^y[i];return diff===0;
 }
-function remoteConfig(){
- const url=Deno.env.get('SCHEDULER_URL'),token=Deno.env.get('SCHEDULER_INTERNAL_TOKEN');
- if(!url||!token||token.length<32)return null;
- let u:URL;try{u=new URL(url)}catch{return null}
- const local=Deno.env.get('SCHEDULER_ALLOW_LOCAL_HTTP')==='true'&&['127.0.0.1','localhost','host.docker.internal','scheduler'].includes(u.hostname);
- if((u.protocol!=='https:'&&!(local&&u.protocol==='http:'))||u.username||u.password||u.search||u.hash||u.pathname!=='/')return null;
- return {url:u.origin,token};
-}
+const remoteConfig=()=>readRemoteConfig(key=>Deno.env.get(key));
 const serverHeaders=(token:string,o:string,jobId?:string,lease?:string)=>({
  'Authorization':'Bearer '+token,'X-Organization-Id':o,'Content-Type':'application/json',
  ...(jobId?{'X-Scheduler-Job-Id':jobId}:{}),...(lease?{'X-Scheduler-Lease':lease}:{})
@@ -73,14 +67,16 @@ function safeRPCError(message?:string){
  const known=['Draft changed or not editable','Request draft, revision or week mismatch','Invalid or oversized generation request','Two active generation jobs already exist','Forbidden'];
  return known.find(m=>message?.includes(m))??'Scheduler job store is unavailable';
 }
-async function dispatch(a:Admin,remote:{url:string,token:string},o:string,jid:string){
+async function dispatch(a:Admin,remote:RemoteConfig,o:string,jid:string){
  try{
   const {data:lease,error}=await a.rpc('cp_scheduler_claim',{o,jid});
   if(error||!lease)return;
   // Durable lease/request exists before sending anything to remote Python.
   // An interrupted/ambiguous fetch is not a failed job; polling after the
   // lease expires permits a bounded new attempt against the same request.
-  const r=await fetch(remote.url+'/v1/jobs',{method:'POST',
+  const backend=await selectRemote(remote,lease.attempt??1);
+  if(!backend)return; // Retry only after the authoritative lease expires.
+  const r=await fetch(backend.url+'/v1/jobs',{method:'POST',
    headers:serverHeaders(remote.token,o,jid,lease.lease),body:JSON.stringify(cleanRequest(lease.request,true)),
    redirect:'error',signal:AbortSignal.timeout(105000)});
   if([401,403,404,413,422].includes(r.status)){
@@ -92,11 +88,14 @@ async function dispatch(a:Admin,remote:{url:string,token:string},o:string,jid:st
   // issues. The persisted request survives and can be retried by a future poll.
  }catch{/* No unsafe retry or credential logging. Lease expiry allows recovery. */}
 }
-async function stopRemote(a:Admin,remote:{url:string,token:string},o:string,jid:string){
+async function stopRemote(a:Admin,remote:RemoteConfig,o:string,jid:string){
  try{
   const {data:lease,error}=await a.rpc('cp_scheduler_cancel_lease',{o,jid});
-  if(!error&&uuid(lease))await fetch(remote.url+'/v1/jobs/'+jid,{method:'DELETE',
-   headers:serverHeaders(remote.token,o,jid,lease),redirect:'error',signal:AbortSignal.timeout(10000)});
+  // Cancellation is already durable. Target every configured worker with the
+  // same job/lease since the availability choice may have changed since dispatch.
+  // An unrelated worker returns 404; it cannot cancel a different lease.
+  if(!error&&uuid(lease))await Promise.allSettled(remote.backends.map(backend=>fetch(backend.url+'/v1/jobs/'+jid,{method:'DELETE',
+   headers:serverHeaders(remote.token,o,jid,lease),redirect:'error',signal:AbortSignal.timeout(10000)})));
  }catch{/* Database cancellation is already authoritative. */}
 }
 async function background(p:Promise<unknown>){
@@ -144,13 +143,17 @@ Deno.serve(async req=>{
   if(error||!user)return reply({error:'Authentication required'},401);
   const p=await db.rpc('cp_editor',{o});if(p.error||!p.data)return reply({error:'Forbidden'},403);
 
+  if(action==='health')return reply(await schedulerHealth(remote));
+
   if(action==='validate'){
    if(!remote)return reply({error:'Scheduler service is not configured'},503);
    let clean:any;try{clean=cleanRequest(payload,true)}catch{return reply({error:'Invalid scheduler payload'},400)}
    const body=JSON.stringify(clean);
    if(new TextEncoder().encode(body).byteLength>1000000)return reply({error:'Request too large; narrow scope'},413);
    try{
-    const r=await fetch(remote.url+'/v1/validate',{method:'POST',headers:serverHeaders(remote.token,o),body,
+    const backend=await selectRemote(remote);
+    if(!backend)return reply({error:'Configured scheduler workers are unavailable; retry shortly'},503);
+    const r=await fetch(backend.url+'/v1/validate',{method:'POST',headers:serverHeaders(remote.token,o),body,
      redirect:'error',signal:AbortSignal.timeout(105000)});
     if(!r.ok)return reply({error:r.status===422?'Scheduler rejected validation fields':'Scheduler unavailable or warming up; retry shortly'},r.status===422?422:503);
     const v=await r.json();if(!Array.isArray(v?.conflicts))return reply({error:'Invalid scheduler response'},502);
