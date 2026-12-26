@@ -1,10 +1,11 @@
-import {useMemo,useState} from 'react';
+import {useMemo,useRef,useState} from 'react';
 import {FileUp,FileSpreadsheet,FileText,Download,CheckCircle,AlertTriangle,ChevronLeft,ChevronRight,RefreshCw,FolderInput,Columns3,ClipboardCheck,Check,Layers,MousePointerClick,ListChecks,Search,SlidersHorizontal,ShieldCheck,ArrowRight,ChevronDown,Inbox} from 'lucide-react';
 import {db,rpc,scheduler,type Master} from './api';
 import type {ScheduleVersion,Session,GenerationRequest} from '../../../packages/shared-types';
 import {autoMap,checkMaster,checkTimetable,csvText,mapRows,masterKinds,timetableColumns,type ImportKind,type MasterKind,type ReviewRow,type Sheet,type Column} from './importCore';
 import {readPdf,readWorkbook} from './readImports';
 import {extractMatrix} from './pdfLayout';
+import ImportSourceEvidence from './ImportSourceEvidence';
 import './import.css';
 
 const kindLabels:Record<ImportKind,string>={timetable:'Timetable sessions',teachers:'Teachers',batches:'Batches',classrooms:'Classrooms',subjects:'Subjects',courses:'Courses',branches:'Branches',teacher_availability:'Teacher availability',batch_lecture_requirements:'Weekly lecture requirements'};
@@ -13,15 +14,17 @@ const pageSize=20;
 type Props={o:string;data:Master;versions:ScheduleVersion[];refresh:()=>Promise<void>;report:(s:string)=>void;role?:string};
 export default function ImportCenter({o,data,versions,refresh,report,role}:Props){
  const [kind,setKind]=useState<ImportKind>('timetable'),[sourceMode,setSourceMode]=useState<'rows'|'matrix'|'pdf'>('rows'),[fileName,setFileName]=useState(''),[sheets,setSheets]=useState<Sheet[]>([]),[sheetIndex,setSheetIndex]=useState(0),[header,setHeader]=useState(0),[mapping,setMapping]=useState<Record<string,string>>({}),[preview,setPreview]=useState<ReviewRow[]>([]),[warnings,setWarnings]=useState<string[]>([]),[draftId,setDraftId]=useState(''),[busy,setBusy]=useState(false),[stage,setStage]=useState<'upload'|'map'|'review'|'done'>('upload'),[page,setPage]=useState(0),[onlySelected,setOnlySelected]=useState(false),[search,setSearch]=useState(''),[replace,setReplace]=useState({key:'batch',from:'',to:''}),[defaults,setDefaults]=useState({branch:'',subject:'',type:''}),[serverIssues,setServerIssues]=useState<string[]>([]),[result,setResult]=useState(''),[confirmed,setConfirmed]=useState(false);
+ const [sourceFile,setSourceFile]=useState<File|null>(null),[focusId,setFocusId]=useState(''),[reviewFilter,setReviewFilter]=useState<'all'|'pending'|'correction'|'ready'>('all');
+ const inspectorRef=useRef<HTMLDivElement>(null);
  const columns:Column[]=kind==='timetable'?timetableColumns:masterKinds[kind];
  const sheet=sheets[sheetIndex];const headers=sheet?.rows[header]??[];
  const draft=versions.find(v=>v.id===draftId&&v.state==='draft');
  const checked=useMemo(()=>kind==='timetable'?checkTimetable(preview,data,draft):checkMaster(preview,kind,data),[preview,kind,data,draft]);
  const selected=checked.filter(x=>x.row.included),invalid=selected.filter(x=>x.errors.length),valid=selected.filter(x=>x.record!==null&&!x.errors.length);
- const displayed=checked.filter(x=>(!onlySelected||x.row.included)&&(!search||JSON.stringify(x.row).toLowerCase().includes(search.toLowerCase())||x.errors.join(' ').toLowerCase().includes(search.toLowerCase())));
+ const displayed=checked.filter(x=>(reviewFilter==='all'||(reviewFilter==='pending'&&!x.row.included)||(reviewFilter==='correction'&&x.row.included&&!!x.errors.length)||(reviewFilter==='ready'&&x.row.included&&!!x.record&&!x.errors.length))&&(!onlySelected||x.row.included)&&(!search||JSON.stringify(x.row).toLowerCase().includes(search.toLowerCase())||x.errors.join(' ').toLowerCase().includes(search.toLowerCase())));
  const pages=Math.max(1,Math.ceil(displayed.length/pageSize)),currentPage=Math.min(page,pages-1);
  const fileInput=(file:File)=>void load(file);
- function reset(){setSheets([]);setPreview([]);setWarnings([]);setFileName('');setServerIssues([]);setResult('');setConfirmed(false);setStage('upload');setPage(0)}
+ function reset(){setSourceFile(null);setFocusId('');setReviewFilter('all');setOnlySelected(false);setSearch('');setSheets([]);setPreview([]);setWarnings([]);setFileName('');setServerIssues([]);setResult('');setConfirmed(false);setStage('upload');setPage(0)}
  function updateRows(fn:(x:ReviewRow)=>ReviewRow){setPreview(xs=>xs.map(fn));setConfirmed(false);setServerIssues([])}
  function edit(id:string,key:string,val:string){updateRows(r=>r.id===id?{...r,fields:{...r.fields,[key]:val},reviewed:sourceMode==='rows',included:sourceMode==='rows'?r.included:false}:r)}
  function chooseSheet(i:number,h=0){setSheetIndex(i);setHeader(h);setMapping(autoMap(sheets[i]?.rows[h]??[],columns));setStage('map')}
@@ -30,7 +33,7 @@ export default function ImportCenter({o,data,versions,refresh,report,role}:Props
   try{
    if(file.name.toLowerCase().endsWith('.pdf')){
     if(kind!=='timetable')throw Error('PDF import is for timetables only. Use CSV/XLSX for master data.');
-    setSourceMode('pdf');const r=await readPdf(file);setPreview(r.rows);setWarnings([r.pages+' page(s), '+r.cellCount+' detected text cells; '+r.rows.length+' review items. Extraction is not a verified timetable.',...r.warnings]);setStage('review');
+    setSourceMode('pdf');const r=await readPdf(file);setSourceFile(file);setPreview(r.rows);setWarnings([r.pages+' page(s), '+r.cellCount+' detected text cells; '+r.rows.length+' review items. Extraction is not a verified timetable.',...r.warnings]);setStage('review');
    }else{
     const result=await readWorkbook(file);if(!result.length)throw Error('No worksheets found');
     setSheets(result);setSheetIndex(0);setHeader(0);setMapping(autoMap(result[0].rows[0]??[],columns));setSourceMode('rows');setStage('map');setWarnings(result[0].notes)
@@ -38,7 +41,7 @@ export default function ImportCenter({o,data,versions,refresh,report,role}:Props
   }catch(e){report(String(e));setWarnings([String(e)])}finally{setBusy(false)}
  }
  function makePreview(){
-  if(!sheet)return;setPage(0);setConfirmed(false);setServerIssues([]);
+  if(!sheet)return;setFocusId('');setReviewFilter('all');setPage(0);setConfirmed(false);setServerIssues([]);
   if(sourceMode==='matrix'){
    const r=extractMatrix(sheet,header);setPreview(r.rows);setWarnings([...sheet.notes,...r.warnings])
   }else{
@@ -88,7 +91,14 @@ export default function ImportCenter({o,data,versions,refresh,report,role}:Props
  const visibleRows=displayed.slice(currentPage*pageSize,(currentPage+1)*pageSize);
  const toggleIncluded=(id:string,c:boolean)=>updateRows(r=>r.id===id?{...r,included:c,reviewed:isManual?c:r.reviewed}:r);
  const confidenceText=(row:ReviewRow)=>row.confidence==='high'?'Mapped columns':row.confidence==='low'?'Low confidence':'Manual review';
- const inputFor=(row:ReviewRow,c:Column)=><input aria-label={c.label+' '+row.source} value={row.fields[c.key]??''} onChange={e=>edit(row.id,c.key,e.target.value)} placeholder={c.required?'Required':''}/>;
+ const inputFor=(row:ReviewRow,c:Column,prefix='')=><input aria-label={prefix+c.label+' '+row.source} value={row.fields[c.key]??''} disabled={busy} list={kind==='timetable'&&['branch','batch','subject','teacher','room','type'].includes(c.key)?'review-code-'+c.key:undefined} onChange={e=>edit(row.id,c.key,e.target.value)} placeholder={c.required?'Required':''}/>;
+ const codeOptions={branch:data.branches,batch:data.batches,subject:data.subjects,teacher:data.teachers,room:data.rooms,type:data.sessionTypes};
+ const focused=preview.find(r=>r.id===focusId);
+ // Inspect prospective errors before inclusion (does not modify user selections).
+ const prospective=focused?(kind==='timetable'?checkTimetable([...preview.filter(r=>r.included&&r.id!==focused.id),{...focused,included:true,reviewed:true}],data,draft).at(-1):checkMaster([...preview.filter(r=>r.included&&r.id!==focused.id),{...focused,included:true,reviewed:true}],kind,data).at(-1)):undefined;
+ function focusSource(id:string){setFocusId(id);requestAnimationFrame(()=>{inspectorRef.current?.scrollIntoView({block:'start',behavior:'auto'});inspectorRef.current?.focus()})}
+ function navigateSource(delta:number){const rows=displayed.length?displayed:checked;const index=rows.findIndex(x=>x.row.id===focusId);const next=rows[index+delta];if(next){setFocusId(next.row.id);setPage(Math.floor((index+delta)/pageSize));}}
+
  return <section className="import-center">
   <header className="page-head import-page-head"><div><span className="import-kicker">DATA WORKFLOW</span><h1>Import Centre</h1><p>Map, review and validate source data before making any changes.</p></div><button className="secondary" onClick={template}><Download size={16}/> CSV template</button></header>
   <nav className="import-steps card" aria-label="Import progress">
@@ -137,23 +147,35 @@ export default function ImportCenter({o,data,versions,refresh,report,role}:Props
    </section>}
    <section className="card import-review-card">
     <div className="import-section-heading"><span className="import-panel-icon tone-blue"><ClipboardCheck size={21}/></span><div><span className="import-kicker">STEP 3</span><h2>Review entries</h2><p>{isManual?'Review each source item, edit its fields, then select it for import.':'Verify the mapped fields and select only the records you want to save.'}</p></div><span className="import-meta-chip">{displayed.length} shown</span></div>
-    <div className="import-review-toolbar"><label className="import-search"><span>Search preview</span><span className="import-search-box"><Search size={17}/><input placeholder="Source, code, or error" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/></span></label><label className="import-check"><input type="checkbox" checked={onlySelected} onChange={e=>{setOnlySelected(e.target.checked);setPage(0)}}/> Selected only</label><button className="secondary" onClick={errorsCsv}><Download size={16}/> Review report</button>{!isManual&&<button className="secondary" onClick={()=>updateRows(r=>({...r,included:false}))}>Deselect all</button>}</div>
+    <div className="import-review-toolbar"><label className="import-search"><span>Search preview</span><span className="import-search-box"><Search size={17}/><input placeholder="Source, code, or error" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/></span></label><label>Review status<select aria-label="Review status filter" value={reviewFilter} onChange={e=>{setReviewFilter(e.target.value as typeof reviewFilter);setOnlySelected(false);setPage(0)}}><option value="all">All records</option><option value="pending">Not selected</option><option value="correction">Selected with errors</option><option value="ready">Selected and ready</option></select></label><label className="import-check"><input type="checkbox" checked={onlySelected} onChange={e=>{setOnlySelected(e.target.checked);setPage(0)}}/> Selected only</label><button className="secondary" onClick={errorsCsv}><Download size={16}/> Review report</button>{!isManual&&<button className="secondary" onClick={()=>updateRows(r=>({...r,included:false}))}>Deselect all</button>}</div>
     {kind==='timetable'&&<div className="import-inline-note"><ShieldCheck size={17}/> <span>Use exact codes or names from Master Data. Separate multiple batches, teachers, or rooms with + or ;. Dates are DD-MM-YYYY or YYYY-MM-DD; times are IST. No subject is guessed from teacher codes.</span></div>}
+    {kind==='timetable'&&Object.entries(codeOptions).map(([key,options])=><datalist id={'review-code-'+key} key={key}>{options.filter(x=>!('active' in x)||x.active!==false).map(x=><option key={x.id} value={x.code}>{x.name}</option>)}</datalist>)}
+    {focused&&<div ref={inspectorRef} tabIndex={-1} className="import-source-inspector" aria-label="Visual source review">
+      <div className="import-section-heading"><div><h3>Compare original with corrected fields</h3><p>{focused.source} · {confidenceText(focused)}</p></div><div className="toolbar"><button className="secondary" disabled={displayed.findIndex(x=>x.row.id===focusId)<=0} onClick={()=>navigateSource(-1)}>Previous source</button><button className="secondary" disabled={displayed.findIndex(x=>x.row.id===focusId)<0||displayed.findIndex(x=>x.row.id===focusId)>=displayed.length-1} onClick={()=>navigateSource(1)}>Next source</button><button className="secondary" onClick={()=>setFocusId('')}>Close source review</button></div></div>
+      <div className="import-inspector-grid"><ImportSourceEvidence file={sourceFile} row={focused} sheet={sheet}/><div className="import-inspector-fields">
+       {focused.raw&&<p className="import-entry-raw">{focused.raw}</p>}
+       {focused.notes.map((n,i)=><p className="import-inspector-note" key={i}>{n}</p>)}
+       <div className="import-entry-field-grid">{columns.map(c=><label key={c.key}>{c.label}{c.required?' *':''}{inputFor(focused,c,'Source review: ')}</label>)}</div>
+       {prospective?.errors.length?<div role="status">{prospective.errors.map((e,i)=><p className="error" key={i}>{e}</p>)}</div>:<p className="import-ready">Fields pass current local checks. Server validation is still required.</p>}
+       <div className="toolbar"><button disabled={busy||!prospective?.record||!!prospective.errors.length} onClick={()=>toggleIncluded(focused.id,true)}>{isManual?'Verify source & include':'Include corrected record'}</button>{focused.included&&<button className="secondary" onClick={()=>toggleIncluded(focused.id,false)}>Exclude record</button>}</div>
+      </div></div>
+    </div>}
     <div className="table-wrap import-review-table" role="region" tabIndex={0} aria-label="Import entries table, scroll for all columns"><table><thead><tr><th scope="col">{isManual?'Verified & include':'Include'}</th><th scope="col">Source / review</th>{columns.map(c=><th scope="col" key={c.key}>{c.label}{c.required?' *':''}</th>)}<th scope="col">Validation</th></tr></thead><tbody>
-     {visibleRows.map(x=><tr key={x.row.id}><td><input type="checkbox" aria-label={'Include '+x.row.source} checked={x.row.included&&(!isManual||x.row.reviewed)} onChange={e=>toggleIncluded(x.row.id,e.target.checked)}/></td><td className="import-source"><strong>{x.row.source}</strong>{x.row.raw&&<p>{x.row.raw}</p>}<span className={'confidence '+x.row.confidence}>{confidenceText(x.row)}</span>{x.row.notes.map((n,i)=><small key={i}>{n}</small>)}</td>{columns.map(c=><td key={c.key}>{inputFor(x.row,c)}</td>)}<td className="import-validation">{x.errors.length?x.errors.map((e,i)=><p className="error" key={i}>{e}</p>):x.row.included?<span className="import-ready">Ready for validation</span>:<span>Not selected</span>}</td></tr>)}
+     {visibleRows.map(x=><tr key={x.row.id}><td><input type="checkbox" aria-label={'Include '+x.row.source} checked={x.row.included&&(!isManual||x.row.reviewed)} onChange={e=>toggleIncluded(x.row.id,e.target.checked)}/></td><td className="import-source"><strong>{x.row.source}</strong>{x.row.raw&&<p>{x.row.raw}</p>}<span className={'confidence '+x.row.confidence}>{confidenceText(x.row)}</span>{x.row.notes.map((n,i)=><small key={i}>{n}</small>)}<button className="secondary import-compare-button" onClick={()=>focusSource(x.row.id)}>Compare source</button></td>{columns.map(c=><td key={c.key}>{inputFor(x.row,c)}</td>)}<td className="import-validation">{x.errors.length?x.errors.map((e,i)=><p className="error" key={i}>{e}</p>):x.row.included?<span className="import-ready">Ready for validation</span>:<span>Not selected</span>}</td></tr>)}
     </tbody></table></div>
     <div className="import-review-mobile" aria-label="Import entries cards">
      {visibleRows.map(x=><article key={x.row.id} className={'import-entry-card'+(x.errors.length?' has-errors':'')}>
       <div className="import-entry-head"><span className={'import-entry-icon '+(x.errors.length?'tone-pink':x.row.included?'tone-green':'tone-blue')}>{x.errors.length?<AlertTriangle size={17}/>:x.row.included?<CheckCircle size={17}/>:<FileText size={17}/>}</span><div><strong>{x.row.source}</strong><span className={'confidence '+x.row.confidence}>{confidenceText(x.row)}</span></div></div>
       {x.row.raw&&<p className="import-entry-raw">{x.row.raw}</p>}
       {x.row.notes.length>0&&<details className="import-entry-notes"><summary>Review notes ({x.row.notes.length})<ChevronDown size={16}/></summary><div>{x.row.notes.map((n,i)=><p key={i}>{n}</p>)}</div></details>}
+      <button className="secondary import-compare-button" onClick={()=>focusSource(x.row.id)}>Compare source</button>
       <details className="import-entry-fields"><summary>Edit fields <ChevronDown size={16}/></summary><div className="import-entry-field-grid">{columns.map(c=><label key={c.key}>{c.label}{c.required?' *':''}{inputFor(x.row,c)}</label>)}</div></details>
       <div className="import-entry-validation">{x.errors.length?<><h3><AlertTriangle size={15}/> Needs correction ({x.errors.length})</h3>{x.errors.map((e,i)=><p className="error" key={i}>{e}</p>)}</>:x.row.included?<span className="import-ready"><CheckCircle size={15}/> Ready for validation</span>:<span>Not selected</span>}</div>
       <label className="import-entry-select"><input type="checkbox" aria-label={'Include '+x.row.source} checked={x.row.included&&(!isManual||x.row.reviewed)} onChange={e=>toggleIncluded(x.row.id,e.target.checked)}/><span>{isManual?'Verified & include':'Include'}</span></label>
      </article>)}
     </div>
     {!!displayed.length&&<div className="import-pagination"><button className="secondary" disabled={currentPage===0} onClick={()=>setPage(p=>Math.max(0,p-1))}><ChevronLeft size={16}/> Previous</button><span>Page {currentPage+1} of {pages} · {displayed.length} items</span><button className="secondary" disabled={currentPage>=pages-1} onClick={()=>setPage(p=>p+1)}>Next <ChevronRight size={16}/></button></div>}
-    {!preview.length?<div className="empty import-empty"><Inbox size={30}/><h3>No extractable records</h3><p>Try normalized CSV/XLSX and verify the chosen format.</p></div>:!displayed.length&&<div className="empty import-empty"><Search size={30}/><h3>No matching records</h3><p>Adjust your search or selection filter.</p><button className="secondary" onClick={()=>{setSearch('');setOnlySelected(false);setPage(0)}}>Clear filters</button></div>}
+    {!preview.length?<div className="empty import-empty"><Inbox size={30}/><h3>No extractable records</h3><p>Try normalized CSV/XLSX and verify the chosen format.</p></div>:!displayed.length&&<div className="empty import-empty"><Search size={30}/><h3>No matching records</h3><p>Adjust your search or selection filter.</p><button className="secondary" onClick={()=>{setSearch('');setOnlySelected(false);setReviewFilter('all');setPage(0)}}>Clear filters</button></div>}
    </section>
    <section className="card import-confirm"><div className="import-section-heading"><span className="import-panel-icon tone-green"><ShieldCheck size={21}/></span><div><span className="import-kicker">STEP 4</span><h2>Confirm import</h2><p>Only selected, valid records will be written. Existing master codes and duplicate draft sessions are rejected. Draft timetables are never published by import.</p></div></div><label className="import-confirm-check"><input type="checkbox" checked={confirmed} disabled={!selected.length||invalid.length>0||busy||(kind==='timetable'&&!draft)} onChange={e=>setConfirmed(e.target.checked)}/> <span>I have verified these {selected.length} selected records and want to save them.</span></label><button className="import-primary-action" disabled={!confirmed||!selected.length||invalid.length>0||busy||(kind==='timetable'&&!draft)} onClick={commit}>{busy?'Validating and saving…':'Import '+selected.length+' records'} <ArrowRight size={16}/></button></section>
   </>}

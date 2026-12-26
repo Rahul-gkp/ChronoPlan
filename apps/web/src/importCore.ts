@@ -62,11 +62,12 @@ export function normalizedTime(s:string):string|null{
  if(m[3]){if(h<1||h>12)return null;h=h%12+(m[3].toUpperCase()==='PM'?12:0)}
  return String(h).padStart(2,'0')+':'+String(min).padStart(2,'0')
 }
-export type ReviewRow={id:string;source:string;raw?:string;confidence:'high'|'review'|'low';included:boolean;reviewed:boolean;fields:Record<string,string>;notes:string[]};
+export type SourceEvidence={kind:'pdf';page:number;rect:[number,number,number,number]}|{kind:'sheet';row:number;header:number;column?:number;lastColumn?:number};
+export type ReviewRow={id:string;source:string;evidence?:SourceEvidence;raw?:string;confidence:'high'|'review'|'low';included:boolean;reviewed:boolean;fields:Record<string,string>;notes:string[]};
 export function mapRows(sheet:Sheet,headerIndex:number,mapping:Record<string,string>,columns:Column[]):ReviewRow[]{
  return sheet.rows.slice(headerIndex+1).map((r,i)=>({r,i})).filter(({r})=>r.some(v=>v.trim())).map(({r,i})=>{
  const fields=Object.fromEntries(columns.map(c=>[c.key,mapping[c.key]!==undefined?r[Number(mapping[c.key])]??'':'']));
- return {id:String(i+headerIndex+2),source:sheet.name+' · row '+(i+headerIndex+2),confidence:'high',included:true,reviewed:true,fields,notes:[]}
+ return {id:String(i+headerIndex+2),source:sheet.name+' · row '+(i+headerIndex+2),evidence:{kind:'sheet',row:i+headerIndex+1,header:headerIndex},confidence:'high',included:true,reviewed:true,fields,notes:[]}
  });
 }
 type Matchable={id:string;name:string;code?:string;aliases?:string[];active?:boolean;branchId?:string}

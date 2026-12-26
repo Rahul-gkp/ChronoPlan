@@ -5,6 +5,7 @@ import type {Master} from './api';
 import {isoDay,localTime,mins,label,names} from './studioUtils';
 import SessionGestureHandles from './SessionGestureHandles';
 import type {GestureMode} from './draftEditing';
+import {quickAdjustments} from './mobileAdjustments';
 
 type PeriodId='morning'|'afternoon'|'evening';
 const periods=[{id:'morning' as const,title:'Morning',Icon:Sunrise,description:'Before noon'},{id:'afternoon' as const,title:'Afternoon',Icon:Sun,description:'12:00 – 17:00'},{id:'evening' as const,title:'Evening',Icon:Moon,description:'From 17:00'}];
@@ -70,6 +71,7 @@ export default function AcademicPlanner({m,version,day,days,entries,canEdit,teac
       const exam=isExam(e),start=localTime(e.start,m.timezone).slice(11,16),end=localTime(e.end,m.timezone).slice(11,16),type=label(m.sessionTypes,e.typeId);
       const batches=e.batchIds.map(b=>m.batches.find(x=>x.id===b)?.code||m.batches.find(x=>x.id===b)?.name||'Unknown').join(', ');
       const subject=e.subjectId?label(m.subjects,e.subjectId):'No subject';
+      const adjustments=canEdit&&!selecting&&!arranging&&onGesture?quickAdjustments(e,version,m):[];
       return <li className="planner-row" key={e.id}>
        <div className="planner-time"><strong>{start}</strong><span>{end}</span></div>
        <div className="planner-session-cell"><button type="button" aria-pressed={selecting?!!selectedIds?.has(e.id):undefined} className={`session planner-event planner-event-${toneFor(e,exam)}${e.status==='cancelled'?' cancelled':''}${selecting&&selectedIds?.has(e.id)?' studio-selected':''}`} draggable={canEdit&&!e.locked&&!selecting} onDragStart={ev=>ev.dataTransfer.setData('text/plain',e.id)} onClick={()=>onOpen(e)}>
@@ -78,7 +80,8 @@ export default function AcademicPlanner({m,version,day,days,entries,canEdit,teac
         {e.title&&e.title!==subject&&e.subjectId&&<span className="planner-event-subject">{subject}</span>}
         <span className="planner-event-meta"><span><Users size={14}/>{batches||'Unassigned batch'}</span><span><GraduationCap size={15}/>{teacherText(e)||'Unassigned teacher'}</span><span><MapPin size={14}/>{e.roomIds.length?names(m.rooms,e.roomIds):'Room unassigned'}</span></span>
         <span className="planner-event-foot"><span><Clock3 size={12}/>{displayDuration(mins(e))}</span><span className="planner-event-state">{e.locked&&<span><LockKeyhole size={12}/>Locked</span>}{e.status==='cancelled'?<span>Cancelled</span>:e.actualStatus?<span>{e.actualStatus.replaceAll('_',' ')}</span>:<span>{e.status==='confirmed_completed'?'Confirmed':version.state.replaceAll('_',' ')}</span>}</span><OpenIcon size={15}/></span>
-       </button>{arranging&&canEdit&&!e.locked&&onGesture&&<SessionGestureHandles entry={e} version={version} m={m} onPreview={onGesture} onEdit={()=>onOpen(e)}/>}</div>
+       </button>{arranging&&canEdit&&!e.locked&&onGesture&&<SessionGestureHandles entry={e} version={version} m={m} onPreview={onGesture} onEdit={()=>onOpen(e)}/>}
+       {!!adjustments.length&&<div className="planner-mobile-adjust"><label><span>Quick edit</span><select aria-label={'Quick edit '+(e.title||'session')} value="" onChange={ev=>{const choice=adjustments.find(a=>a.key===ev.target.value);if(choice)onGesture?.(choice.entry,choice.mode)}}><option value="">Move or resize…</option>{adjustments.map(a=><option key={a.key} value={a.key}>{a.label}</option>)}</select></label></div>}</div>
       </li>
      })}</ol>:<div className="planner-period-empty"><span>No {title.toLowerCase()} sessions</span>{canEdit&&<button className="text-button" type="button" onClick={()=>onCreate(day,id==='morning'?'08:00':id==='afternoon'?'13:00':'17:00')} aria-label={'Add '+title.toLowerCase()+' session'}><Plus size={14}/> Add</button>}</div>}
     </section>)}
