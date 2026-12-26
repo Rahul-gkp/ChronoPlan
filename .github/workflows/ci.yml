@@ -41,6 +41,7 @@ jobs:
       - run: node scheduler-jobs.test.mjs
       - run: node push-board.test.mjs
       - run: node master-teacher-invite.test.mjs
+      - run: node automation.test.mjs
       - run: node --test push-policy.test.mjs
   web:
     runs-on: ubuntu-latest
