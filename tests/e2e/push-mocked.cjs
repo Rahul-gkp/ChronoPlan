@@ -12,7 +12,7 @@ const point=Buffer.alloc(65,1);point[0]=4;const key=point.toString('base64url'),
 async function setup(browser,{supported=true,permissionResult='granted',configured=true,width=390}={}){
  const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
  const counts={subscribe:0,unsubscribe:0,detach:0},errors=[],mutations=[];
- let enabled=false,leadMinutes=15;
+ let enabled=false,leadMinutes=15,activeKey=key;
  await ctx.addInitScript(({supported,permissionResult,endpoint})=>{
   const local={permission:'default',prompts:0,subscribes:0,unsubscribes:0};window.__fixturePush=local;
   let sub=null;
@@ -40,7 +40,7 @@ async function setup(browser,{supported=true,permissionResult='granted',configur
    if(path==='/rest/v1/organizations')return json([org]);
    if(path==='/rest/v1/rpc/cp_member_role'){assert.equal(body.o,org.id);return json('teacher')}
    if(path==='/rest/v1/notifications'){assert.equal(u.searchParams.get('organization_id'),'eq.'+org.id);return json([])}
-   if(path==='/functions/v1/push-config')return json({configured,publicKey:configured?key:null});
+   if(path==='/functions/v1/push-config')return json({configured,publicKey:configured?activeKey:null,state:configured?'ready':'disabled'});
    if(path==='/rest/v1/rpc/cp_push_status'){assert.equal(body.o,org.id);assert.ok(body.endpoint===null||body.endpoint===endpoint);return json(deviceStatus())}
    if(path==='/rest/v1/rpc/cp_push_subscribe'){assert.deepEqual({...body,minutes:undefined},{o:org.id,endpoint,p256dh:'fictional-public',auth_key:'fictional-auth',minutes:undefined});assert.ok(Number.isInteger(body.minutes)&&body.minutes>=5&&body.minutes<=60);counts.subscribe++;mutations.push('subscribe');enabled=true;leadMinutes=body.minutes;return json(deviceStatus())}
    if(path==='/rest/v1/rpc/cp_push_unsubscribe'){assert.equal(body.o,org.id);assert.equal(body.endpoint,endpoint);counts.unsubscribe++;mutations.push('unsubscribe');enabled=false;return json(deviceStatus())}
@@ -55,7 +55,7 @@ async function setup(browser,{supported=true,permissionResult='granted',configur
  await page.getByRole('heading',{name:'Notifications',exact:true}).waitFor();await page.getByRole('region',{name:'Web push reminder settings'}).waitFor();await page.getByRole('button',{name:'Refresh device status'}).waitFor();
  const panel=page.getByRole('region',{name:'Web push reminder settings'});
  await page.waitForFunction(()=>!document.querySelector('.push-device-panel button:last-child')?.disabled);
- return {ctx,page,panel,counts,errors,mutations,local:()=>page.evaluate(()=>({...window.__fixturePush}))};
+ return {ctx,page,panel,counts,errors,mutations,rotateKey:()=>{const rotated=Buffer.from(point);rotated[1]^=1;activeKey=rotated.toString('base64url')},local:()=>page.evaluate(()=>({...window.__fixturePush}))};
 }
 async function launch(){return chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']})}
 test('unsupported and unconfigured push settings do not prompt or make mutations',async()=>{
@@ -97,6 +97,26 @@ test('explicit enable, lead update, device disable and sign-out detach with synt
   await f.page.getByRole('button',{name:'Sign out',exact:true}).click();
   await f.page.getByRole('heading',{name:'Welcome back'}).waitFor();
   assert.equal(f.counts.detach,1);assert.equal((await f.local()).unsubscribes,2);assert.deepEqual(f.errors,[]);
+  await f.ctx.close();
+ }finally{await browser.close()}
+});
+
+test('key rotation is diagnosed before prompting; local device can revoke and re-enrol',async()=>{
+ const browser=await launch();try{
+  const f=await setup(browser,{width:360});
+  await f.panel.getByRole('button',{name:'Enable class reminders'}).click();
+  await f.panel.getByText('Linked on this device',{exact:true}).waitFor();
+  f.rotateKey();await f.panel.getByRole('button',{name:'Refresh device status'}).click();
+  await f.panel.getByText('Key changed',{exact:true}).waitFor();
+  await f.panel.getByLabel('Reminder lead minutes').fill('30');
+  assert.equal(await f.panel.getByRole('button',{name:'Save reminder time'}).isDisabled(),true);
+  assert.equal(f.counts.subscribe,1);assert.equal((await f.local()).prompts,1);
+  await f.panel.getByRole('button',{name:'Disable for this workspace'}).click();
+  await f.panel.getByText('Not enabled',{exact:true}).waitFor();
+  await f.panel.getByRole('button',{name:'Enable class reminders'}).click();
+  await f.panel.getByText('Linked on this device',{exact:true}).waitFor();
+  assert.equal(f.counts.unsubscribe,1);assert.equal(f.counts.subscribe,2);
+  assert.equal((await f.local()).prompts,1);assert.deepEqual(f.errors,[]);
   await f.ctx.close();
  }finally{await browser.close()}
 });

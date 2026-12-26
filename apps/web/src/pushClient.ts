@@ -3,7 +3,8 @@
 import {db,rpc} from './api';
 import {APP_BASE_PATH,pathInApp} from './runtimePaths';
 
-export type PushConfig={configured:boolean;publicKey:string|null};
+export type PushConfigState='disabled'|'invalid-credentials'|'invalid-vapid-keypair'|'ready';
+export type PushConfig={configured:boolean;publicKey:string|null;state?:PushConfigState};
 export type PushStatus={enabled:boolean;deviceCount:number;leadMinutes:number;eligible:boolean;deviceLinked?:boolean};
 type Sub=Pick<PushSubscription,'endpoint'|'toJSON'|'options'|'unsubscribe'>;
 type Registration=Pick<ServiceWorkerRegistration,'scope'|'pushManager'|'active'|'waiting'>;
@@ -94,9 +95,10 @@ function sameKey(current:ArrayBuffer|null|undefined,key:Uint8Array){
  const bytes=new Uint8Array(current);
  return bytes.length===key.length&&bytes.every((b,i)=>b===key[i]);
 }
-export type PushDeviceInfo={support:PushSupport;permission:NotificationPermission|'unsupported';config:PushConfig|null;status:PushStatus|null;subscribed:boolean;workerReady:boolean;registrationFound:boolean;error:string};
+export type ApplicationKeyState='not-subscribed'|'unknown'|'match'|'mismatch';
+export type PushDeviceInfo={support:PushSupport;permission:NotificationPermission|'unsupported';config:PushConfig|null;status:PushStatus|null;subscribed:boolean;workerReady:boolean;registrationFound:boolean;applicationKey:ApplicationKeyState;error:string};
 export async function readPushDevice(o:string,browser=pushBrowser,server=pushServer):Promise<PushDeviceInfo>{
- const info:PushDeviceInfo={support:browser.support(),permission:browser.permission(),config:null,status:null,subscribed:false,workerReady:false,registrationFound:false,error:''};
+ const info:PushDeviceInfo={support:browser.support(),permission:browser.permission(),config:null,status:null,subscribed:false,workerReady:false,registrationFound:false,applicationKey:'not-subscribed',error:''};
  let subscription:Sub|null=null;
  if(info.support.supported){
   try{
@@ -106,8 +108,20 @@ export async function readPushDevice(o:string,browser=pushBrowser,server=pushSer
  }
  const [conf,status]=await Promise.allSettled([server.config(),server.status(o,subscription?.endpoint??null)]);
  if(conf.status==='fulfilled')info.config=conf.value;
+ // Older gateways return only configured/publicKey. Verify that shape too.
+ // Browser APIs do not always expose their subscription application key, so
+ // explicitly show unknown rather than certifying that a device will deliver.
+ if(subscription)info.applicationKey='unknown';
+ if(info.config?.configured){
+  try{
+   if(!info.config.publicKey)throw Error('Missing public key');
+   const publicKey=decodeVapidKey(info.config.publicKey);
+   if(subscription?.options?.applicationServerKey)info.applicationKey=sameKey(subscription.options.applicationServerKey,publicKey)?'match':'mismatch';
+  }catch{info.config={configured:false,publicKey:null,state:'invalid-vapid-keypair'}}
+ }
  if(status.status==='fulfilled')info.status=status.value;
- if(conf.status==='rejected'||status.status==='rejected')info.error=info.error||'Reminder settings are not available from the server. Retry after the backend is configured.';
+ if(conf.status==='rejected')info.error=info.error||'Reminder service configuration could not be checked. Try again.';
+ if(status.status==='rejected')info.error=info.error||'Your workspace reminder status could not be checked. Try again.';
  return info;
 }
 let deviceActionEpoch=0;

@@ -1,4 +1,4 @@
-# ChronoPlan V5.0 Ultra
+# ChronoPlan V6.0 Ultra
 
 **Schedule smarter. Eliminate conflicts. Simplify academic management.**
 

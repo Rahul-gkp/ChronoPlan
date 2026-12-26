@@ -242,7 +242,7 @@ end$$;
 -- candidate sessions to an independent blank draft. Standard approval/publish remains separate.
 create or replace function public.cp_apply_automation(o uuid,rid uuid,option_index int default 0) returns int
 language plpgsql security definer set search_path=public,pg_temp as $$
-declare r scheduling_automation_runs;j generation_jobs;d schedule_versions;source_version schedule_versions;candidate jsonb;adds jsonb;deleted uuid[];n int;mapping jsonb;old_id text;new_id text;source_ent schedule_entries;original_source_id uuid;candidate_ent jsonb;patched jsonb;
+declare r scheduling_automation_runs;j generation_jobs;d schedule_versions;source_version schedule_versions;candidate jsonb;adds jsonb;deleted uuid[];n int;mapping jsonb;old_id text;new_id text;source_ent schedule_entries;original_source_id uuid;candidate_ent jsonb;patched jsonb;av teacher_availability;
 begin
  perform cp_lock_org(o);
  if not cp_manager(o) then raise exception 'Manager required';end if;
@@ -259,20 +259,26 @@ begin
  if option_index is null or option_index<0 or option_index>2 then raise exception 'Invalid option';end if;
  if jsonb_typeof(j.result->'alternatives')='array' and jsonb_array_length(j.result->'alternatives')>0 then candidate:=j.result->'alternatives'->option_index;
  elsif option_index=0 then candidate:=j.result;end if;
- if candidate is null or candidate->>'status' not in ('optimal','feasible') or jsonb_typeof(candidate->'entries') is distinct from 'array'
+ if candidate is null or candidate->>'status' not in ('optimal','feasible') or candidate->>'revision' is distinct from j.expected_revision::text or jsonb_typeof(candidate->'entries') is distinct from 'array'
   or jsonb_typeof(candidate->'conflicts') is distinct from 'array' or jsonb_array_length(candidate->'conflicts')<>0 then raise exception 'Invalid option';end if;
  if r.kind='leave' then
+  select * into av from teacher_availability where organization_id=o and id=r.availability_id;
+  if not found or av.state<>'approved_leave' or av.ends_at<=now() then raise exception 'Approved leave changed; regenerate';end if;
   mapping:=candidate->'repairReplacements';
   if jsonb_typeof(mapping) is distinct from 'object' then raise exception 'Invalid leave repair';end if;
   if (select count(*) from jsonb_object_keys(mapping))<>jsonb_array_length(r.target_ids)
    or exists(select 1 from jsonb_array_elements_text(r.target_ids) t(id) where not mapping ? t.id)
    or (select count(distinct value) from jsonb_each_text(mapping))<>jsonb_array_length(r.target_ids)
+   or jsonb_array_length(candidate->'entries')<>(select count(*) from schedule_entries where organization_id=o and version_id=r.source_id)
+   or exists(select 1 from jsonb_object_keys(r.source_map) key where not r.target_ids ? key and not exists(select 1 from jsonb_array_elements(candidate->'entries') c where c->>'id'=key))
    then raise exception 'Incomplete leave repair';end if;
   patched:=candidate->'entries';
   for old_id,new_id in select key,value from jsonb_each_text(mapping) loop
    original_source_id:=coalesce(r.source_map->>old_id,old_id)::uuid;
    select * into source_ent from schedule_entries where organization_id=o and version_id=r.source_id and id=original_source_id;
    if not found or source_ent.locked or source_ent.status<>'scheduled' or source_ent.starts_at<now()
+    or not exists(select 1 from schedule_entry_teachers where organization_id=o and entry_id=source_ent.id and teacher_id=av.teacher_id)
+    or source_ent.starts_at>=av.ends_at or source_ent.ends_at<=av.starts_at or (av.branch_id is not null and av.branch_id<>source_ent.branch_id)
     or exists(select 1 from session_status_logs where organization_id=o and entry_id=source_ent.id and status='confirmed_completed')
     then raise exception 'Affected session is no longer editable';end if;
    select value into candidate_ent from jsonb_array_elements(patched) where value->>'id'=new_id;
@@ -295,7 +301,7 @@ begin
  if r.source_id=d.id then
   select coalesce(array_agg(e.id),'{}'::uuid[]) into deleted from schedule_entries e where e.organization_id=o and e.version_id=d.id
    and not exists(select 1 from jsonb_array_elements(candidate->'entries') c where c->>'id'=e.id::text);
-  if exists(select 1 from unnest(deleted) u(id) where not coalesce(candidate->'repairRemovedIds','[]'::jsonb) ? u.id::text) then raise exception 'Unsafe repair removal';end if;
+  if exists(select 1 from unnest(deleted) u(id) where not coalesce(candidate->'repairRemovedIds','[]'::jsonb) ? u.id::text or not r.target_ids ? u.id::text) or cardinality(deleted)<>jsonb_array_length(r.target_ids) then raise exception 'Unsafe repair removal';end if;
   select coalesce(jsonb_agg(c),'[]'::jsonb) into adds from jsonb_array_elements(candidate->'entries') c where not exists(select 1 from schedule_entries e where e.organization_id=o and e.version_id=d.id and e.id=(c->>'id')::uuid);
   n:=cp_edit_draft_core(o,d.id,d.revision,adds,deleted,'automation_proposal_applied',false);
  else
@@ -351,6 +357,8 @@ revoke all on function public.cp_automation_next(text,int,int,timestamptz),publi
  grant execute on function public.cp_set_automation(uuid,bool,int,int),public.cp_automation_overview(uuid),
  public.cp_apply_automation(uuid,uuid,int),public.cp_automation_detail(uuid,uuid),public.cp_dismiss_automation(uuid,uuid) to authenticated;
 do $$begin if exists(select 1 from pg_roles where rolname='service_role') then
+ revoke all on public.scheduling_automation_settings,public.scheduling_automation_runs from service_role;
+ revoke all on function public.cp_automation_next(text,int,int,timestamptz),public.cp_enqueue_leave_repair(),public.cp_automation_request(uuid,uuid,date,int,jsonb,text,jsonb),public.cp_prepare_automation_run(uuid) from service_role;
  grant execute on function public.cp_automation_tick() to service_role;
 end if;end$$;
 commit;

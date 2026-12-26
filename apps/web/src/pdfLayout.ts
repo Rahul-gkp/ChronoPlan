@@ -133,7 +133,7 @@ export function extractLayout(cells:PdfCell[],page:number,pageWidth:number):PdfL
   if(!rawNoClass&&!rawSpecial&&!teacherHint(raw))hints.push('Unrecognized cell text; map manually');
   if(timesOwn.length)hints.push('Cell contains its own timing; verify against header time');
   hints.push('Verify branch, batch, subject and teacher; no subject eligibility inferred.');
-  rows.push({id:'p'+page+'-'+i+'-'+rows.length,source:'Page '+page+' · '+(i===0?'morning':'evening/section '+(i+1))+' · x '+Math.round(c.left)+' y '+Math.round(c.top),raw:raw+' | Header: '+(batchRaw||'(blank)')+' | Time: '+ts.map(t=>headerText(t.text)).join(' / '),confidence:hints.length>2?'low':'review',included:false,reviewed:false,notes:hints,fields:{date:nearestDate||'',start:tm?.start||'',end:tm?.end||'',branch:'',batch:batchRaw,subject:'',teacher:teacherHint(raw),room:'',type:'',title:rawSpecial||rawNoClass?raw:'',status:'scheduled'}});
+  rows.push({id:'p'+page+'-'+i+'-'+rows.length,source:'Page '+page+' · '+(i===0?'morning':'evening/section '+(i+1))+' · x '+Math.round(c.left)+' y '+Math.round(c.top),evidence:{kind:'pdf',page,rect:[c.left,c.bottom,c.right,c.top]},raw:raw+' | Header: '+(batchRaw||'(blank)')+' | Time: '+ts.map(t=>headerText(t.text)).join(' / '),confidence:hints.length>2?'low':'review',included:false,reviewed:false,notes:hints,fields:{date:nearestDate||'',start:tm?.start||'',end:tm?.end||'',branch:'',batch:batchRaw,subject:'',teacher:teacherHint(raw),room:'',type:'',title:rawSpecial||rawNoClass?raw:'',status:'scheduled'}});
  }
  }
  if(!rows.length)warnings.push('No schedule cells could be confidently located. PDF may be scanned or use an unsupported layout.');
@@ -172,7 +172,7 @@ export function extractMatrix(sheet:import('./importCore').Sheet,headerRow:numbe
     const tm=times.length===1&&(!merged||merged.bottom===merged.top||tmOwn.length===1)?times[0]:undefined;
     const special=/\b(?:MAJOR|MRTS|CRT|PRE[\s-]*BOARD|DOUBT|BACKUP|FREE|HOLIDAY|BREAK)\b/i.test(text),blocked=/^X$/i.test(text);
     const notes=['Review matrix cell; verify branch, batch, subject and teacher.',...(!tm?['Time ambiguous or merged across rows']:[]),...(!batchLabels.length||batchLabels.length>1?['Blank or combined batch headings']:[]),...(blocked?['X is an explicit blocked/no-class marker']:[])];
-    rows.push({id:'matrix-'+r+'-'+c,source:sheet.name+' · row '+(r+1)+' col '+(c+1),raw:text+' | Header: '+batchLabels.join(' + ')+' | Time: '+(source[timeCol]??''),confidence:notes.length>1?'low':'review',included:false,reviewed:false,notes,fields:{date:d,start:tm?.start??'',end:tm?.end??'',branch:'',batch:batchLabels.join(' + '),subject:'',teacher:teacherHint(text),room:'',type:'',title:special||blocked?text:'',status:'scheduled'}});
+    rows.push({id:'matrix-'+r+'-'+c,source:sheet.name+' · row '+(r+1)+' col '+(c+1),evidence:{kind:'sheet',row:r,header:headerRow,column:c,lastColumn:endCol},raw:text+' | Header: '+batchLabels.join(' + ')+' | Time: '+(source[timeCol]??''),confidence:notes.length>1?'low':'review',included:false,reviewed:false,notes,fields:{date:d,start:tm?.start??'',end:tm?.end??'',branch:'',batch:batchLabels.join(' + '),subject:'',teacher:teacherHint(text),room:'',type:'',title:special||blocked?text:'',status:'scheduled'}});
    }
   }
  }

@@ -2,6 +2,8 @@
  * External Web Push endpoints are capability URLs, never logged or returned
  * to users. Restrict the dispatcher to known browser delivery providers.
  */
+import {createECDH} from 'node:crypto';
+import {Buffer} from 'node:buffer';
 export type EnvReader=(key:string)=>string|undefined;
 export type PushConfig={publicKey:string;privateKey:string;subject:string;cronSecret:string};
 const endpointPattern=/^https:\/\/(?:fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)\/[^#\s\x00-\x1f\x7f]+$/;
@@ -12,15 +14,28 @@ export function browserEndpointAllowed(endpoint:unknown):endpoint is string {
   return parsed.protocol==='https:'&&!parsed.username&&!parsed.password&&!parsed.port&&!parsed.hash;
  }catch{return false}
 }
-export function readPushConfig(env:EnvReader):PushConfig|null {
- if(env('CHRONOPLAN_PUSH_ENABLED')!=='true')return null;
+export type PushConfigState='disabled'|'invalid-credentials'|'invalid-vapid-keypair'|'ready';
+export type PushConfigInspection={state:PushConfigState;config:PushConfig|null};
+/** Configuration checks must not send anything or claim a provider job.
+ * Shape alone is insufficient: the configured private key must derive exactly
+ * the public point the browser binds to its subscription. */
+export function inspectPushConfig(env:EnvReader):PushConfigInspection {
+ if(env('CHRONOPLAN_PUSH_ENABLED')!=='true')return {state:'disabled',config:null};
  const publicKey=env('CHRONOPLAN_VAPID_PUBLIC_KEY')??'',privateKey=env('CHRONOPLAN_VAPID_PRIVATE_KEY')??'',subject=env('CHRONOPLAN_VAPID_SUBJECT')??'',cronSecret=env('CHRONOPLAN_PUSH_CRON_SECRET')??'';
- if(!/^B[A-Za-z0-9_-]{86}$/.test(publicKey)||!/^[A-Za-z0-9_-]{43}$/.test(privateKey)||cronSecret.length<32||cronSecret.length>256||/\s/.test(cronSecret))return null;
+ if(!/^B[A-Za-z0-9_-]{86}$/.test(publicKey)||!/^[A-Za-z0-9_-]{43}$/.test(privateKey)||cronSecret.length<32||cronSecret.length>256||/\s/.test(cronSecret))return {state:'invalid-credentials',config:null};
  try {
   const u=new URL(subject);
-  if((u.protocol!=='mailto:'&&u.protocol!=='https:')||(u.protocol==='mailto:'&&!u.pathname.includes('@'))||(u.protocol==='https:'&&!u.hostname))return null;
- }catch{return null}
- return {publicKey,privateKey,subject,cronSecret};
+  if((u.protocol!=='mailto:'&&u.protocol!=='https:')||(u.protocol==='mailto:'&&!u.pathname.includes('@'))||(u.protocol==='https:'&&!u.hostname)||u.username||u.password)return {state:'invalid-credentials',config:null};
+ }catch{return {state:'invalid-credentials',config:null}}
+ try {
+  const key=createECDH('prime256v1');
+  key.setPrivateKey(Buffer.from(privateKey,'base64url'));
+  if(key.getPublicKey('base64url','uncompressed')!==publicKey)return {state:'invalid-vapid-keypair',config:null};
+ }catch{return {state:'invalid-vapid-keypair',config:null}}
+ return {state:'ready',config:{publicKey,privateKey,subject,cronSecret}};
+}
+export function readPushConfig(env:EnvReader):PushConfig|null {
+ return inspectPushConfig(env).config;
 }
 export function dispatchAuthorized(provided:string|null,expected:string|undefined):boolean {
  if(!provided||!expected||expected.length<32||provided.length>512)return false;
