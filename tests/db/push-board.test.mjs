@@ -158,7 +158,20 @@ try{
  assert.equal(reminder.notification.target,'teacher');
  assert.ok(!JSON.stringify(reminder.notification).includes('private-fixture@example.test')&&!JSON.stringify(reminder.notification).includes('Private Room')&&!JSON.stringify(reminder.notification).includes('Internal private lesson note'));
  assert.equal(await payload({...jobs[0],leaseToken:randomUUID()},startProbe),null);
- assert.equal(await finish(jobs[0],'sent',startProbe),true);
+ // Retryable provider failure releases the lease and respects backoff.
+ const failedClaim=jobs[0];
+ assert.equal(await finish(failedClaim,'retry',startProbe),true);
+ assert.deepEqual(await claim(new Date(Date.parse(startProbe)+29000).toISOString()),[]);
+ const retriedAt=new Date(Date.parse(startProbe)+31000).toISOString();
+ const retriedJobs=await claim(retriedAt);
+ assert.equal(retriedJobs.length,1);assert.equal(retriedJobs[0].id,failedClaim.id);
+ assert.notEqual(retriedJobs[0].leaseToken,failedClaim.leaseToken);
+ assert.equal(await payload(failedClaim,retriedAt),null);
+ assert.equal(await finish(failedClaim,'sent',retriedAt),false);
+ const retriedReminder=await payload(retriedJobs[0],retriedAt);
+ assert.equal(retriedReminder.notification.tag,reminder.notification.tag);
+ assert.equal(await finish(retriedJobs[0],'sent',retriedAt),true);
+ ok('retry backoff blocks early claims, rejects stale lease, and preserves stable notification tag');
  assert.equal(await queue(startProbe),0);
  assert.deepEqual(await claim(startProbe),[]);
  ok('only opted-in assigned teacher published upcoming class is queued; no viewer, historical or draft push; one claim and deterministic dedup with safe payload');
