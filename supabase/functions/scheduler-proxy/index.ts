@@ -5,7 +5,7 @@ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'au
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json'}});
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const active=(job:any)=>job?.status==='queued'||job?.status==='running';
-const keys=['draftId','mode','alternativeCount','weekStart','timezone','branches','teachers','batches','rooms','slots','subjects','sessionTypes','availability','requirements','existing','travel','roomsRequired','timeLimitSeconds','revision','recurringAvailability','roomAvailability','previousWeek','blockedEvents','objectiveWeights'] as const;
+const keys=['draftId','mode','alternativeCount','repairTargetIds','weekStart','timezone','branches','teachers','batches','rooms','slots','subjects','sessionTypes','availability','requirements','existing','travel','roomsRequired','timeLimitSeconds','revision','recurringAvailability','roomAvailability','previousWeek','blockedEvents','objectiveWeights'] as const;
 const pick=(obj:any,fields:string[])=>Object.fromEntries(fields.filter(k=>k in obj).map(k=>[k,obj[k]]));
 const array=(value:unknown,fn:(row:any)=>any)=>{if(!Array.isArray(value)||value.some(v=>!v||typeof v!=='object'||Array.isArray(v)))throw new Error('Invalid scheduler rows');return value.map(fn)};
 const baseFields=['id','name','code','active'];
@@ -115,6 +115,18 @@ Deno.serve(async req=>{
   if(new TextEncoder().encode(raw).byteLength>4100000)return reply({error:'Request too large'},413);
   let input:any;try{input=JSON.parse(raw)}catch{return reply({error:'Invalid JSON'},400)}
   const {organizationId:o,action,payload,jobId:jid}=input??{};
+  // Dedicated cron-only action; no caller-supplied tenant or payload is trusted.
+  if(action==='automationTick'){
+   const secret=Deno.env.get('SCHEDULER_AUTOMATION_CRON_SECRET')??'';
+   if(secret.length<32||!safeEqual(req.headers.get('X-Automation-Token')??'',secret))return reply({error:'Forbidden'},403);
+   const remote=remoteConfig();
+   if(!remote)return reply({error:'Scheduler service is not configured'},503);
+   const a=admin();const {data,error}=await a.rpc('cp_automation_tick');
+   if(error||!Array.isArray(data))return reply({error:'Automation queue unavailable'},503);
+   const due=data.filter(j=>uuid(j.organizationId)&&uuid(j.id)).slice(0,8);
+   await background(Promise.all(due.map(j=>dispatch(a,remote,j.organizationId,j.id))));
+   return reply({dispatched:due.length},202);
+  }
   if(!uuid(o))return reply({error:'Invalid organization'},400);
 
   // Worker callback uses the independent scheduler token and lease, not a user

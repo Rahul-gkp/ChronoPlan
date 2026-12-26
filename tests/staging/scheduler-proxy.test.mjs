@@ -14,7 +14,7 @@ const source=readFileSync(new URL('../../supabase/functions/scheduler-proxy/inde
  .replace("import {createClient} from 'npm:@supabase/supabase-js@2.121.0';","const createClient=globalThis.__cpMockClient;");
 const transpiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022},reportDiagnostics:true});
 assert.ok(!transpiled.diagnostics?.some(d=>d.category===ts.DiagnosticCategory.Error));
-const o=randomUUID(),v=randomUUID(),j=randomUUID(),lease=randomUUID();
+const o=randomUUID(),v=randomUUID(),j=randomUUID(),lease=randomUUID(),automationOrg=randomUUID(),automationJob=randomUUID();
 const token='fixture-only-internal-token-not-a-real-secret-01';
 const env={SUPABASE_URL:'https://fixture.invalid',SUPABASE_ANON_KEY:'fixture-anon',SUPABASE_SERVICE_ROLE_KEY:'fixture-service-role-only-edge',SCHEDULER_URL:'https://fixture-worker.invalid',SCHEDULER_INTERNAL_TOKEN:token};
 let handler;const tasks=[],calls=[],outbound=[],healthChecks=[];let checks=0;
@@ -32,7 +32,10 @@ globalThis.__cpMockClient=(_url,key,opts)=>{
    switch(name){
     case 'cp_editor':return {data:auth==='Bearer editor-fixture'&&args.o===o};
     case 'cp_scheduler_create':assert.ok(!admin);storedReq=args.payload;return {data:stored};
-    case 'cp_scheduler_claim':assert.ok(admin);return {data:{id:j,draftId:v,lease,request:storedReq,attempt:attempts}};
+    case 'cp_scheduler_claim':assert.ok(admin);
+     if(args.jid===automationJob){assert.equal(args.o,automationOrg);return {data:{id:automationJob,draftId:v,lease,request:storedReq,attempt:attempts}};}
+     return {data:{id:j,draftId:v,lease,request:storedReq,attempt:attempts}};
+    case 'cp_automation_tick':assert.ok(admin);assert.equal(args,undefined);return {data:[{organizationId:automationOrg,id:automationJob}]};
     case 'cp_scheduler_worker_update':assert.ok(admin);stored={...stored,status:args.phase,result:args.payload};return {data:true};
     case 'cp_scheduler_status':assert.ok(!admin);return {data:stored};
     case 'cp_scheduler_list':assert.ok(!admin);return {data:[{...stored,result:undefined}]};
@@ -151,3 +154,21 @@ assert.equal(readRemoteConfig(k=>({SCHEDULER_INTERNAL_TOKEN:token,SCHEDULER_FALL
 pass('trusted DNS origins only, explicit development override is primary-only');
 console.log('PASS '+checks+' mocked Edge gateway assertions');
 
+
+// Cron has independent authority and cannot use a caller-provided tenant, URL, job or request.
+const cronSecret='fixture-only-automation-cron-secret-0123456789';
+env.SCHEDULER_URL='https://fixture-worker.invalid';delete env.SCHEDULER_FALLBACK_URL;primaryReady=true;
+const callCount=calls.length;
+assert.equal((await send('automationTick',p,{headers:{'X-Automation-Token':cronSecret}},null)).status,403);
+env.SCHEDULER_AUTOMATION_CRON_SECRET=cronSecret;
+assert.equal((await send('automationTick',p,{headers:{'X-Scheduler-Token':token}},null)).status,403);
+assert.equal((await send('automationTick',p,{},'editor-fixture')).status,403);
+assert.equal(calls.length,callCount);pass('cron action rejects absent/mismatched independent secret before any RPC');
+const fakeOrg=randomUUID(),fakeJob=randomUUID();
+const response=await send('automationTick',{url:'https://attacker.invalid',draftId:fakeJob},{headers:{'X-Automation-Token':cronSecret},body:{organizationId:fakeOrg,jobId:fakeJob}},null);
+assert.equal(response.status,202);assert.deepEqual(response.body,{dispatched:1});await drain();
+assert.equal(outbound.at(-1).headers['X-Organization-Id'],automationOrg);
+assert.equal(outbound.at(-1).headers['X-Scheduler-Job-Id'],automationJob);
+assert.ok(!JSON.stringify(outbound.at(-1)).includes(fakeJob)&&!JSON.stringify(outbound.at(-1)).includes(fakeOrg));
+pass('cron dispatch only accepts DB-selected organisation/job, not caller payload');
+console.log('PASS '+checks+' total scheduler gateway assertions with automation');

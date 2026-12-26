@@ -141,6 +141,7 @@ class Request(Model):
     draftId:Id|None=None
     mode:Literal['fill','alternatives','repair']='fill'
     alternativeCount:int=Field(default=3,ge=1,le=3)
+    repairTargetIds:list[Id]|None=Field(default=None,max_length=100)
     weekStart:str
     timezone:str='Asia/Kolkata'
     branches:list[Branch]=Field(max_length=100)

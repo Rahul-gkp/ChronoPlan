@@ -574,6 +574,7 @@ def generate(data, cancel=None, on_solver=None):
         if coefficient:soft.append(coefficient*var);soft_bound+=abs(coefficient)*bound
     # Teacher-specific daily workloads and gap/travel constraints.
     peak=model.new_int_var(0,100,"peak_teacher_utilization_percent")
+    peak_daily=model.new_int_var(0,100,"peak_daily_workload_percent")
     for (key,uid),cs in choices.items():
         stop=interrupted(by_req)
         if stop:return stop
@@ -584,10 +585,24 @@ def generate(data, cancel=None, on_solver=None):
             load=sum(x for s,x in cs)+len(past)
             model.add(load<=t["maxWeeklyLectures"])
             model.add(100*load<=peak*max(1,t["maxWeeklyLectures"]))
+            if weights["balance"]:
+                # Convex capacity-relative load spreads classes beyond simply
+                # minimising the busiest teacher. Keep the extra model bounded.
+                load_var=model.new_int_var(0,t["maxWeeklyLectures"],f"week_load_{uid}")
+                model.add(load_var==load)
+                util=model.new_int_var(0,100,f"week_util_{uid}")
+                model.add_division_equality(util,100*load_var,max(1,t["maxWeeklyLectures"]))
+                squared=model.new_int_var(0,10000,f"week_util_sq_{uid}")
+                model.add_multiplication_equality(squared,[util,util])
+                scaled=model.new_int_var(0,100,f"week_fair_{uid}")
+                model.add_division_equality(scaled,squared,100)
+                term(-max(1,weights["balance"]//4),scaled,100)
             for d,ds in daily.items():
                 ps=[s for s in past if day_of(s,ctx.tz)==d]
                 model.add(sum(x for s,x in ds)+len(ps)<=t["maxDailyLectures"])
-                model.add(sum(duration(s)*x for s,x in ds)+sum(duration(p) for p in ps)<=60*t["maxDailyMinutes"])
+                minutes=sum(duration(s)*x for s,x in ds)+sum(duration(p) for p in ps)
+                model.add(minutes<=60*t["maxDailyMinutes"])
+                model.add(100*minutes<=peak_daily*max(1,60*t["maxDailyMinutes"]))
                 # Group equal branch/time choices: only one can be selected. Add
                 # travel inequalities between unique candidate intervals, skipping overlaps
                 # (already covered by NoOverlap).
@@ -603,11 +618,29 @@ def generate(data, cancel=None, on_solver=None):
                 branch_choices=defaultdict(list)
                 for key3,xs in g.items():branch_choices[key3[0]].extend(xs)
                 fixed_branches={p["branchId"] for p in fixed[(key,uid)] if day_of(p,ctx.tz)==d}
+                branch_presence={}
                 for branch,xs in branch_choices.items():
-                    if branch not in fixed_branches:
+                    if branch in fixed_branches:branch_presence[branch]=1
+                    else:
                         present=model.new_bool_var(f"teacher_branch_{uid}_{d}_{branch}")
                         model.add_max_equality(present,xs)
-                        term(-weights["travel"],present)
+                        branch_presence[branch]=present
+                for branch in fixed_branches:branch_presence.setdefault(branch,1)
+                # A teacher's first branch incurs no travel. Penalise additional
+                # branches weighted by configured distance, not branch attendance.
+                if weights["travel"] and len(branch_presence)>1:
+                    for b1,b2 in combinations(sorted(branch_presence),2):
+                        x,y=branch_presence[b1],branch_presence[b2]
+                        if isinstance(x,int) and isinstance(y,int):continue
+                        minutes=[ctx.travel[k] for k in ((b1,b2),(b2,b1)) if k in ctx.travel]
+                        distance=min(minutes) if minutes else 1440
+                        if isinstance(x,int):both=y
+                        elif isinstance(y,int):both=x
+                        else:
+                            both=model.new_bool_var(f"visit_pair_{uid}_{d}_{b1}_{b2}")
+                            model.add(both<=x);model.add(both<=y);model.add(both>=x+y-1)
+                        # Bounded pairwise proxy (not exact route mileage).
+                        term(-weights["travel"]*max(1,min(24,(distance+14)//15)),both)
                 for s,x in ds:
                     if ctx.preferred(uid,s) is True:term(2*weights["preferred"],x)
                 # Exact span-based teacher idle proxy (scale to minutes).
@@ -636,6 +669,7 @@ def generate(data, cancel=None, on_solver=None):
                 prior=sum(day_of(s,ctx.tz)==d for s in fixed[(key,uid)])
                 model.add(sum(x for s,x in ds)+prior<=ctx.batches[uid]["maxDailyClasses"])
     term(-weights["balance"],peak,100)
+    term(-weights["balance"],peak_daily,100)
     # Reward distribution of each subject across days (not merely more classes).
     by_subject_day=defaultdict(list)
     fixed_days={(bid,s["subjectId"],day_of(s,ctx.tz)) for s in existing if blocks(s,ctx.types) for bid in s["batchIds"]}
