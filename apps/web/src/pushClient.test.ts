@@ -65,6 +65,30 @@ describe('web push device boundaries',()=>{
   const f=fixture({existing:true,permission:'granted'});const info=await readPushDevice('org',f.browser,f.server);
   expect(info.subscribed).toBe(true);expect(info.status?.enabled).toBe(true);expect(f.server.status).toHaveBeenCalledWith('org',f.sub.endpoint);expect(f.requestPermission).not.toHaveBeenCalled();
  });
+ it('distinguishes stale application-key subscriptions without prompting or mutating',async()=>{
+  const f=fixture({existing:true,permission:'granted'});
+  expect((await readPushDevice('org',f.browser,f.server)).applicationKey).toBe('match');
+  const changed=new Uint8Array(point);changed[1]^=1;
+  const rotated=Buffer.from(changed).toString('base64url');
+  vi.mocked(f.server.config).mockResolvedValue({configured:true,publicKey:rotated,state:'ready'});
+  const info=await readPushDevice('org',f.browser,f.server);
+  expect(info.applicationKey).toBe('mismatch');expect(info.status?.enabled).toBe(true);
+  expect(f.requestPermission).not.toHaveBeenCalled();expect(f.server.subscribe).not.toHaveBeenCalled();
+ });
+ it('blocks invalid public config and distinguishes a failed server check from disabled service',async()=>{
+  const f=fixture({existing:true,permission:'granted'});
+  vi.mocked(f.server.config).mockResolvedValue({configured:true,publicKey:'malformed',state:'ready'});
+  const invalid=await readPushDevice('org',f.browser,f.server);
+  expect(invalid.config).toEqual({configured:false,publicKey:null,state:'invalid-vapid-keypair'});
+  expect(invalid.applicationKey).toBe('unknown');
+  vi.mocked(f.server.config).mockResolvedValue({configured:false,publicKey:null,state:'disabled'});
+  const disabled=await readPushDevice('org',f.browser,f.server);
+  expect(disabled.config?.state).toBe('disabled');expect(disabled.error).toBe('');
+  vi.mocked(f.server.config).mockRejectedValue(Error('network'));
+  const unavailable=await readPushDevice('org',f.browser,f.server);
+  expect(unavailable.config).toBeNull();expect(unavailable.error).toContain('could not be checked');
+  expect(f.requestPermission).not.toHaveBeenCalled();expect(f.server.subscribe).not.toHaveBeenCalled();
+ });
  it('does not bind a device if the workspace changed while permission was open',async()=>{
   const f=fixture();await expect(enablePush('org',key,15,f.browser,f.server,()=>false)).rejects.toThrow('workspace changed');
   expect(f.registration).not.toHaveBeenCalled();expect(f.server.subscribe).not.toHaveBeenCalled();

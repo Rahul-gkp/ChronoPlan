@@ -95,3 +95,44 @@ def test_worker_ingress_rejects_large_payload(monkeypatch):
     with TestClient(main.app) as c:
         assert c.post('/v1/jobs',json=fixture()).status_code==401
         assert c.post('/v1/jobs',json=fixture(),headers=auth(str(uuid4()))).status_code==413
+
+def test_leave_repair_exact_slot_unlinked_and_protected_scope():
+    d=fixture();original=generate(d)['entries']
+    target=original[0];target.pop('requirementId',None)
+    d['teachers'].append({**deepcopy(d['teachers'][0]),'id':'sub','code':'SUB'})
+    d['existing']=original;d['mode']='repair';d['repairTargetIds']=[target['id']]
+    d['availability']=[{'id':'leave','teacherId':'t','state':'approved_leave','start':target['start'],'end':target['end']}]
+    r=preview(d);assert r['status']=='feasible' and not validate(d,r['entries'])
+    assert r['requiresManualReview'] and r['repairRemovedIds']==[target['id']]
+    assert all(x in r['entries'] for x in original[1:])
+    replacement=next(x for x in r['entries'] if x['id']==r['repairReplacements'][target['id']])
+    assert replacement['teacherIds']==['sub'] and replacement['start']==target['start'] and replacement['end']==target['end']
+    assert replacement['batchIds']==target['batchIds'] and replacement['roomIds']==target['roomIds']
+
+def test_leave_repair_never_drops_or_replaces_locked_completed_or_uncovered():
+    d=fixture();target=generate(d)['entries'][0]
+    d['existing']=[target];d['mode']='repair';d['repairTargetIds']=[target['id']]
+    d['availability']=[{'id':'leave','teacherId':'t','state':'approved_leave','start':target['start'],'end':target['end']}]
+    r=preview(d);assert r['status']=='infeasible' and r['entries']==[target] and not r['repairRemovedIds']
+    d['teachers'].append({**deepcopy(d['teachers'][0]),'id':'sub'});target['locked']=True
+    r=preview(d);assert r['status']=='infeasible' and r['entries']==[target]
+    target['locked']=False;target['actualStatus']='confirmed_completed'
+    r=preview(d);assert r['status']=='infeasible' and r['entries']==[target]
+
+def test_alternative_quality_comparable_under_one_profile():
+    d=fixture();d['teachers'].append({**deepcopy(d['teachers'][0]),'id':'t2'})
+    d.update(mode='alternatives',alternativeCount=3,timeLimitSeconds=5)
+    r=preview(d);assert r['status'] in ('optimal','feasible')
+    from app.solver import quality
+    for option in r['alternatives']:
+        assert option['quality']==quality(d,option['entries'])
+        assert option['alternativeProfile']
+
+def test_balance_optimisation_spreads_equal_capacity_teachers():
+    d=fixture()
+    d['teachers'].append({**deepcopy(d['teachers'][0]),'id':'t2','code':'T2'})
+    d['timeLimitSeconds']=6
+    r=generate(d)
+    assert r['status'] in ('optimal','feasible')
+    assert not r['conflicts'] and not r['unmet']
+    assert len({teacher for e in r['entries'] for teacher in e['teacherIds']})==2

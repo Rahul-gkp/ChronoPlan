@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createECDH,randomBytes} from 'node:crypto';
-import {browserEndpointAllowed,readPushConfig,dispatchAuthorized,classifyPushStatus,boundedTtl,deliverEncrypted} from '../../supabase/functions/_shared/push-policy.ts';
+import {browserEndpointAllowed,inspectPushConfig,readPushConfig,dispatchAuthorized,classifyPushStatus,boundedTtl,deliverEncrypted} from '../../supabase/functions/_shared/push-policy.ts';
 
 test('browser push endpoint exact hosts and private-network protection',()=>{
  for(const e of ['https://fcm.googleapis.com/fcm/send/fixture','https://updates.push.services.mozilla.com/wpush/v2/fixture','https://moz.push.services.mozilla.com/test','https://web.push.apple.com/fixture','https://db5.notify.windows.com/?token=fixture'])assert.equal(browserEndpointAllowed(e),true,e);
@@ -10,7 +10,13 @@ test('browser push endpoint exact hosts and private-network protection',()=>{
 test('delivery off by default, explicit enable and complete scoped secrets required',()=>{
  const p=createECDH('prime256v1');p.generateKeys();const priv=p.getPrivateKey();const fixed=Buffer.concat([Buffer.alloc(32-priv.length),priv]);
  const env={CHRONOPLAN_PUSH_ENABLED:'true',CHRONOPLAN_VAPID_PUBLIC_KEY:p.getPublicKey().toString('base64url'),CHRONOPLAN_VAPID_PRIVATE_KEY:fixed.toString('base64url'),CHRONOPLAN_VAPID_SUBJECT:'mailto:fixture@example.test',CHRONOPLAN_PUSH_CRON_SECRET:randomBytes(32).toString('hex')};
- assert.ok(readPushConfig(k=>env[k]));
+ assert.ok(readPushConfig(k=>env[k]));assert.equal(inspectPushConfig(k=>env[k]).state,'ready');
+ const incorrect=createECDH('prime256v1');incorrect.generateKeys();
+ const mismatched={...env,CHRONOPLAN_VAPID_PUBLIC_KEY:incorrect.getPublicKey().toString('base64url')};
+ assert.deepEqual(inspectPushConfig(k=>mismatched[k]),{state:'invalid-vapid-keypair',config:null});
+ assert.deepEqual(inspectPushConfig(k=>k==='CHRONOPLAN_VAPID_PRIVATE_KEY'?Buffer.alloc(32).toString('base64url'):env[k]),{state:'invalid-vapid-keypair',config:null});
+ assert.deepEqual(inspectPushConfig(k=>k==='CHRONOPLAN_PUSH_ENABLED'?'false':env[k]),{state:'disabled',config:null});
+ assert.deepEqual(inspectPushConfig(k=>k==='CHRONOPLAN_PUSH_CRON_SECRET'?undefined:env[k]),{state:'invalid-credentials',config:null});
  for(const key of Object.keys(env))assert.equal(readPushConfig(k=>k===key?undefined:env[k]),null,key);
  assert.equal(readPushConfig(k=>k==='CHRONOPLAN_VAPID_SUBJECT'?'file:///etc/passwd':env[k]),null);
  assert.equal(readPushConfig(k=>k==='CHRONOPLAN_PUSH_CRON_SECRET'?'weak':env[k]),null);

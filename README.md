@@ -1,10 +1,10 @@
-# ChronoPlan V5.0 Ultra
+# ChronoPlan V6.0 Ultra
 
 **Schedule smarter. Eliminate conflicts. Simplify academic management.**
 
 Independent academic timetable and scheduling application for Indian coaching institutes and schools. React/TypeScript + Supabase/PostgreSQL + OR-Tools/FastAPI. No attendance, payroll, biometric, paid AI API or external messaging provider is needed.
 
-> **Development checkpoint, not a certified commercial release.** This source delivers working modules, not the entire requested Ultra specification. Read [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md), [feature status](docs/FEATURE_STATUS.md) and [actual test results](docs/TEST_RESULTS.md) and [feature status](docs/FEATURE_STATUS.md) before using any real student/employee data. No live Supabase/Cloudflare/Cloud Run deployment has been done.
+> **V6 release candidate, not a certified commercial release.** The previous live V5 release uses GitHub Pages, a dedicated Supabase project and a Railway Python worker. V6 is developed independently on the release branch; live migrations, updated worker/Edge deployment and rollout are gated by staged testing and approval. Read [V6 user guide](docs/V6_USER_GUIDE.md), [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md), [feature status](docs/FEATURE_STATUS.md) and [test results](docs/TEST_RESULTS.md) before using real data.
 
 ## Quick start
 

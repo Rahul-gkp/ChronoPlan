@@ -40,6 +40,8 @@ jobs:
       - run: npm run draft-editing
       - run: node scheduler-jobs.test.mjs
       - run: node push-board.test.mjs
+      - run: node master-teacher-invite.test.mjs
+      - run: node automation.test.mjs
       - run: node --test push-policy.test.mjs
   web:
     runs-on: ubuntu-latest
@@ -82,4 +84,15 @@ jobs:
           npm --prefix tests/e2e run test:push
           node --test tests/e2e/board-mocked.cjs
           node tests/e2e/priority1-studio.cjs
+          node --test tests/e2e/v6-review-mocked.cjs
+        working-directory: .
+      - name: Verify nested GitHub Pages public routes
+        env:
+          VITE_BASE_PATH: '/ChronoPlan/'
+          VITE_GITHUB_PAGES: '1'
+          VITE_SUPABASE_URL: https://chronoplan-fixture.invalid
+          VITE_SUPABASE_ANON_KEY: fictional-public-test-key
+        run: |
+          npm --prefix apps/web run build
+          npm --prefix tests/e2e run test:pages
         working-directory: .
