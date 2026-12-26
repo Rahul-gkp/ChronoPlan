@@ -5,7 +5,7 @@ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'au
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,'Content-Type':'application/json'}});
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const active=(job:any)=>job?.status==='queued'||job?.status==='running';
-const keys=['draftId','mode','alternativeCount','repairTargetIds','weekStart','timezone','branches','teachers','batches','rooms','slots','subjects','sessionTypes','availability','requirements','existing','travel','roomsRequired','timeLimitSeconds','revision','recurringAvailability','roomAvailability','previousWeek','blockedEvents','objectiveWeights'] as const;
+const keys=['draftId','mode','alternativeCount','clientRequestId','repairTargetIds','weekStart','timezone','branches','teachers','batches','rooms','slots','subjects','sessionTypes','availability','requirements','existing','travel','roomsRequired','timeLimitSeconds','revision','recurringAvailability','roomAvailability','previousWeek','blockedEvents','objectiveWeights'] as const;
 const pick=(obj:any,fields:string[])=>Object.fromEntries(fields.filter(k=>k in obj).map(k=>[k,obj[k]]));
 const array=(value:unknown,fn:(row:any)=>any)=>{if(!Array.isArray(value)||value.some(v=>!v||typeof v!=='object'||Array.isArray(v)))throw new Error('Invalid scheduler rows');return value.map(fn)};
 const baseFields=['id','name','code','active'];
@@ -30,6 +30,7 @@ function cleanRequest(payload:any,forWorker:boolean){
  if(!payload||typeof payload!=='object'||Array.isArray(payload))throw new Error('Invalid scheduler payload');
  const result:any={};
  for(const k of keys)if(k in payload){
+  if(forWorker&&k==='clientRequestId')continue;
   if(k in rowFields){
    result[k]=array(payload[k],r=>{
     const row=pick(r,rowFields[k]);
@@ -175,7 +176,7 @@ Deno.serve(async req=>{
 
   if(action==='generate'){
    if(!remote)return reply({error:'Scheduler service is not configured'},503);
-   let clean:any;try{clean=cleanRequest(payload,false)}catch{return reply({error:'Invalid scheduler payload'},400)}
+   let clean:any;try{clean=cleanRequest(payload,false);if(clean.clientRequestId!=null&&!uuid(clean.clientRequestId))throw Error('Invalid correlation ID')}catch{return reply({error:'Invalid scheduler payload'},400)}
    if(!uuid(clean.draftId)||!Number.isInteger(clean.revision)||clean.revision<0||typeof clean.weekStart!=='string')
     return reply({error:'A draft ID, week and current revision are required for durable generation'},400);
    if(new TextEncoder().encode(JSON.stringify(clean)).byteLength>1000000)return reply({error:'Request too large; narrow scope'},413);

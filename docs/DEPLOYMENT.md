@@ -1,3 +1,5 @@
+> **V6 reference:** for V7 use V7_DEPLOYMENT.md, V7_FEATURES.md and V7_TEST_RESULTS.md. This material describes the prior release; do not reuse live credentials or treat historical verification as V7 evidence.
+
 # Deployment and configuration
 
 ## 0. Read before hosting

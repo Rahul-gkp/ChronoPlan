@@ -1,3 +1,5 @@
+> **V6 reference:** for V7 use V7_DEPLOYMENT.md, V7_FEATURES.md and V7_TEST_RESULTS.md. This material describes the prior release; do not reuse live credentials or treat historical verification as V7 evidence.
+
 # ChronoPlan V5.0 Ultra — feature status and remaining work
 
 This source is a substantial **single independent application checkpoint**, not a certification that all 46 sections of the original specification are complete. Modules below marked implemented are actual code paths, not promises. See TEST_RESULTS.md for the tests that have actually run; cloud integration is unverified. Do not mark commercial readiness solely from successful synthetic fixtures.

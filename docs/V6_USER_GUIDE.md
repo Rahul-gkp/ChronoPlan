@@ -1,3 +1,5 @@
+> **V6 reference:** for V7 use V7_DEPLOYMENT.md, V7_FEATURES.md and V7_TEST_RESULTS.md. This material describes the prior release; do not reuse live credentials or treat historical verification as V7 evidence.
+
 # ChronoPlan V6.0 Ultra — What's new and how to use it
 
 V6 combines the V5.5 academic operations improvements and V6 intelligent scheduling. Existing organisation accounts, master data, timetables, manual editing, student links, teacher portal, reception board and reports stay in the same independent app. It is not integrated with TeachPlan or GenWork.

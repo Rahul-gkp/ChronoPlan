@@ -1,0 +1,11 @@
+.v7-history-selects{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+.v7-history-selects label,.v7-file-label,.v7-restore-select{display:flex;flex-direction:column;gap:7px;min-width:0;font-weight:600}
+.v7-history-selects select,.v7-file-label input,.v7-restore-select select{width:100%;max-width:100%;min-width:0}
+.v7-restore-select{margin:14px 0}
+.v7-history-list{display:grid;gap:10px;margin:14px 0}
+.v7-compare-row{border:1px solid var(--border,#dce3eb);border-radius:12px;padding:12px;overflow-wrap:anywhere}
+.v7-compare-top{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.v7-compare-row p{margin:0}
+.v7-field{display:grid;grid-template-columns:minmax(85px,0.7fr) minmax(0,1fr) minmax(0,1fr);gap:12px;padding:7px 0;border-top:1px solid var(--border,#dce3eb);overflow-wrap:anywhere}
+.v7-field small{display:block;color:var(--muted,#64748b);font-size:11px;margin-bottom:3px}
+@media(max-width:650px){.v7-history-selects{grid-template-columns:minmax(0,1fr)}.v7-field{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}.v7-field strong{grid-column:1/-1}}

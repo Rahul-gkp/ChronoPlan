@@ -11,6 +11,7 @@ import Dashboard from './Dashboard';
 import MasterView from './Master';
 import Studio from './Studio';
 import Settings from './Settings';
+import {LocaleProvider,useLocale,LanguageToggle} from './v7Locale';
 const ImportCenter=lazy(()=>import('./ImportCenter'));
 const StudioReports=lazy(()=>import('./StudioReports'));
 const StudioOperations=lazy(()=>import('./StudioOperations'));
@@ -23,9 +24,21 @@ const TeacherSchedule=lazy(()=>import('./TeacherSchedule'));
 const Notifications=lazy(()=>import('./Notifications'));
 const AdminMembers=lazy(()=>import('./AdminMembers'));
 const CalendarEvents=lazy(()=>import('./CalendarEvents'));
+const V7Staged=lazy(()=>import('./V7Staged'));
+const V7Rules=lazy(()=>import('./V7Rules'));
+const V7Exams=lazy(()=>import('./V7Exams'));
+const V7Staff=lazy(()=>import('./V7Staff'));
+const V7TeacherDesk=lazy(()=>import('./V7TeacherDesk'));
+const V7BranchDesk=lazy(()=>import('./V7BranchDesk'));
+const V7Finder=lazy(()=>import('./V7Finder'));
+const V7DailyReports=lazy(()=>import('./V7DailyReports'));
+const V7History=lazy(()=>import('./V7History'));
+const V7Backup=lazy(()=>import('./V7Backup'));
+const V7ExportDesigner=lazy(()=>import('./V7ExportDesigner'));
 type Nav={key:string;label:string;icon:ComponentType<{size?:number}>;section:string};
-const mainNav:Nav[]=[{key:'dashboard',label:'Overview',icon:LayoutDashboard,section:'Workspace'},{key:'studio',label:'Timetable Studio',icon:CalendarRange,section:'Scheduling'},{key:'operations',label:'Academic operations',icon:Activity,section:'Scheduling'},{key:'calendar',label:'Academic calendar',icon:CalendarDays,section:'Scheduling'},{key:'master',label:'Master data',icon:Database,section:'Management'},{key:'imports',label:'Import centre',icon:FileUp,section:'Management'},{key:'reports',label:'Reports',icon:BarChart3,section:'Management'},{key:'board',label:'Reception board',icon:Monitor,section:'Administration'},{key:'notifications',label:'Notifications',icon:Bell,section:'Administration'},{key:'settings',label:'Settings',icon:Settings2,section:'Administration'},{key:'members',label:'Members & roles',icon:ShieldCheck,section:'Administration'}];
-const teacherNav:Nav[]=[{key:'teacher',label:'My timetable',icon:CalendarDays,section:'My workspace'},{key:'notifications',label:'Notifications',icon:Bell,section:'My workspace'}];
+const mainNav:Nav[]=[{key:'dashboard',label:'Overview',icon:LayoutDashboard,section:'Workspace'},{key:'studio',label:'Timetable Studio',icon:CalendarRange,section:'Scheduling'},{key:'staged',label:'Multi-stage generation',icon:CalendarRange,section:'Scheduling'},{key:'rules',label:'Scheduling rules',icon:Settings2,section:'Scheduling'},{key:'exams',label:'Examination planner',icon:CalendarDays,section:'Scheduling'},{key:'finder',label:'Free-slot finder',icon:Search,section:'Scheduling'},{key:'operations',label:'Academic operations',icon:Activity,section:'Scheduling'},{key:'calendar',label:'Academic calendar',icon:CalendarDays,section:'Scheduling'},{key:'master',label:'Master data',icon:Database,section:'Management'},{key:'imports',label:'Import centre',icon:FileUp,section:'Management'},{key:'reports',label:'Reports',icon:BarChart3,section:'Management'},{key:'daily',label:'Daily class report',icon:BarChart3,section:'Management'},{key:'export',label:'Export designer',icon:FileUp,section:'Management'},{key:'history',label:'Version comparison',icon:CalendarRange,section:'Management'},{key:'staff',label:'Staff requests',icon:ShieldCheck,section:'Administration'},{key:'backup',label:'Backup & recovery',icon:Database,section:'Administration'},{key:'board',label:'Reception board',icon:Monitor,section:'Administration'},{key:'notifications',label:'Notifications',icon:Bell,section:'Administration'},{key:'settings',label:'Settings',icon:Settings2,section:'Administration'},{key:'members',label:'Members & roles',icon:ShieldCheck,section:'Administration'}];
+const teacherNav:Nav[]=[{key:'teacher',label:'My timetable',icon:CalendarDays,section:'My workspace'},{key:'teacher-requests',label:'My requests',icon:CalendarRange,section:'My workspace'},{key:'notifications',label:'Notifications',icon:Bell,section:'My workspace'}];
+const branchNav:Nav[]=[{key:'branch-desk',label:'Branch workspace',icon:Building2,section:'My workspace'},{key:'notifications',label:'Notifications',icon:Bell,section:'My workspace'}];
 const restrictedNav:Nav[]=[{key:'access',label:'Workspace access',icon:ShieldCheck,section:'My workspace'},{key:'notifications',label:'Notifications',icon:Bell,section:'My workspace'}];
 function getHash(){return location.hash.replace(/^#\/?/,'').split(/[?&]/)[0]||'dashboard'}
 function Loader({label='Loading ChronoPlan…'}:{label?:string}){return <div className="centered"><div className="spinner"/><p>{label}</p></div>}
@@ -34,7 +47,8 @@ function CreateOrganisation({create,cancel,report}:{create:(name:string,slug:str
  const [name,setName]=useState(''),[slug,setSlug]=useState(''),[edited,setEdited]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  return <div className="org-onboarding card"><Brand/><span className="eyebrow">STEP 1 · INDEPENDENT SETUP</span><h1>Create an organisation</h1><p>Choose a unique workspace for your institute. No demo teachers, batches or timetables are added.</p><form className="auth-form" onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{if(!name.trim())throw Error('Enter the organisation name.');await create(name.trim(),slug);}catch(e){const s=e instanceof Error?e.message:String(e);setError(s);report(s)}finally{setBusy(false)}}}><label>Organisation name<input required value={name} maxLength={120} placeholder="Your institute name" onChange={e=>{setName(e.target.value);if(!edited)setSlug(slugify(e.target.value))}}/></label><label>Workspace code<input required minLength={2} maxLength={63} pattern="[a-z0-9][a-z0-9-]{1,62}" value={slug} placeholder="your-institute" onChange={e=>{setEdited(true);setSlug(slugify(e.target.value))}}/><small>Lowercase letters, numbers and hyphens. Used in public timetable links.</small></label>{error&&<p className="message error" role="alert">{error}</p>}<button disabled={busy}>{busy?'Creating workspace…':'Create organisation'}<ArrowRight size={18}/></button>{cancel&&<button type="button" className="secondary" onClick={cancel}>Cancel</button>}</form></div>
 }
-export default function App(){
+export default function App(){return <LocaleProvider><RootApp/></LocaleProvider>}
+function RootApp(){
  const publicRoute=matchPublicRoute(APP_BASE_PATH,location.pathname);
  if(publicRoute){
   if(!configured)return <SetupRequired/>;
@@ -46,6 +60,7 @@ export default function App(){
  return configured?<AuthenticatedApp/>:<SetupRequired/>
 }
 function AuthenticatedApp(){
+ const {t}=useLocale();
  const [session,setSession]=useState<AuthSession|null>(null),[authLoaded,setAuthLoaded]=useState(false),[recovery,setRecovery]=useState(false),[route,setRoute]=useState(getHash),[online,setOnline]=useState(navigator.onLine),[theme,setTheme]=useState(localStorage.getItem('cp-theme')==='dark'?'dark':'light');
  const [toast,setToast]=useState(''),[orgList,setOrgList]=useState<Org[]>([]),[orgId,setOrgId]=useState(''),[orgLoaded,setOrgLoaded]=useState(false),[orgError,setOrgError]=useState(''),[createOpen,setCreateOpen]=useState(false);
  const [roleInfo,setRoleInfo]=useState<{key:string;role:string|null}|null>(null),[snapshot,setSnapshot]=useState<{key:string;data:Master;versions:ScheduleVersion[]}|null>(null),[loadError,setLoadError]=useState(''),[collapsed,setCollapsed]=useState(true),[drawer,setDrawer]=useState(false),[palette,setPalette]=useState(false),[query,setQuery]=useState('');
@@ -69,7 +84,7 @@ function AuthenticatedApp(){
  useEffect(()=>{setSnapshot(null);if(scopeKey)void loadRole()},[scopeKey,loadRole]);
  const refresh=useCallback(async()=>{if(!scopeKey||!editor||!online)throw Error('Live editor access required');const key=scopeKey,n=++seq.current;try{const [data,vs]=await Promise.all([master(orgId),versions(orgId)]);if(scopeRef.current===key&&n===seq.current){setSnapshot({key,data,versions:vs});setLoadError('')}}catch(e){if(scopeRef.current===key&&n===seq.current)setLoadError(String(e));throw e}},[scopeKey,orgId,editor,online]);
  useEffect(()=>{if(editor)void refresh().catch(()=>{})},[editor,refresh]);
- const nav=editor?mainNav.filter(n=>(n.key!=='members'||role==='owner')&&(!['master','settings','board'].includes(n.key)||manager||n.key==='imports')):role==='teacher'?teacherNav:restrictedNav;
+ const nav=editor?mainNav.filter(n=>(!['members','backup'].includes(n.key)||role==='owner')&&(!['master','settings','board','rules','staff','daily'].includes(n.key)||manager)):role==='teacher'?teacherNav:role==='branch_manager'?branchNav:restrictedNav;
  const active=nav.some(n=>n.key===route)?route:nav[0].key;
  function go(route:string){setRoute(route);location.hash=route;setDrawer(false);setPalette(false);setQuery('')}
  useEffect(()=>{const fn=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setPalette(p=>!p)}if(e.key==='Escape'){setPalette(false);setDrawer(false)}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn)},[]);
@@ -93,10 +108,21 @@ function AuthenticatedApp(){
  const content=()=>{
   if(active==='notifications')return <Notifications o={orgId} report={report}/>;
   if(active==='teacher'&&role==='teacher')return <TeacherSchedule o={orgId}/>;
+  if(active==='teacher-requests'&&role==='teacher')return <V7TeacherDesk o={orgId} report={report}/>;
+  if(active==='branch-desk'&&role==='branch_manager')return <V7BranchDesk o={orgId} report={report}/>;
   if(!editor)return <div className="card restricted"><div className="metric-icon amber"><ShieldCheck size={24}/></div><h1>Workspace access</h1><p>{role?'Your '+role.replaceAll('_',' ')+' role does not currently have an administrative timetable workspace.':'This user does not have a verified workspace role.'} Ask your organisation owner for the appropriate access.</p><button className="secondary" onClick={()=>void loadRole()}>Recheck access</button></div>;
   if(!snap){if(loadError)return <div className="card"><h2>Could not load timetable data</h2><p role="alert" className="error">{loadError}</p><button onClick={()=>void refresh().catch(e=>report(String(e)))}>Retry</button></div>;return <Loader label="Loading academic records…"/>}
   const props={o:orgId,m:snap.data,versions:snap.versions,refresh,report,role:role??undefined};
   if(active==='studio')return <Studio {...props}/>;
+  if(active==='staged')return <V7Staged {...props}/>;
+  if(active==='rules'&&manager)return <V7Rules {...props}/>;
+  if(active==='exams')return <V7Exams {...props}/>;
+  if(active==='finder')return <V7Finder {...props}/>;
+  if(active==='daily'&&manager)return <V7DailyReports {...props}/>;
+  if(active==='staff'&&manager)return <V7Staff {...props}/>;
+  if(active==='backup'&&role==='owner')return <V7Backup {...props}/>;
+  if(active==='history')return <V7History {...props}/>;
+  if(active==='export')return <V7ExportDesigner {...props}/>;
   if(active==='operations')return <StudioOperations {...props}/>;
   if(active==='calendar')return <CalendarEvents o={orgId} m={snap.data} refresh={refresh} report={report} readOnly={!manager}/>;
   if(active==='master'&&manager)return <MasterView o={orgId} data={snap.data} refresh={refresh} report={report}/>;
@@ -114,9 +140,9 @@ function AuthenticatedApp(){
   <div className={'mobile-scrim '+(drawer?'show':'')} onClick={()=>setDrawer(false)}/>
   <aside id="workspace-sidebar" className={'sidebar '+(drawer?'mobile-open':'')}>
    <div className="sidebar-top"><Brand/><button title="Collapse sidebar" aria-label="Collapse sidebar" className="icon secondary desktop-collapse" onClick={()=>setCollapsed(true)}><PanelLeftClose size={18}/></button><button className="icon secondary mobile-close" onClick={()=>setDrawer(false)} aria-label="Close menu"><X size={20}/></button></div>
-   <div className="rail-workspace"><span className="eyebrow">YOUR WORKSPACE</span><strong title={org.name}>{org.name}</strong></div>
-   <nav className="side-nav" aria-label="Workspace navigation">{sectionNames.map(group=><div className="nav-section" key={group}><div className="nav-group-label">{group}</div>{nav.filter(n=>n.section===group).map(({icon:Icon,label,key})=><button className={active===key?'active':''} key={key} title={label} aria-label={label} onClick={()=>go(key)} aria-current={active===key?'page':undefined}><Icon size={21}/><span>{label}</span>{active===key&&<i aria-hidden="true"/>}</button>)}</div>)}</nav>
-   <div className="sidebar-bottom"><div className="account"><div className="avatar" aria-hidden="true">{accountInitials}</div><div className="account-info"><b title={session.user.email}>{session.user.email??'Account'}</b><small>{role?.replaceAll('_',' ')??'No role'}</small></div></div><button className="secondary sign-out" title="Copy your account ID" aria-label="Copy account ID" onClick={()=>void copyAccount()}><ShieldCheck size={18}/><span>Copy account ID</span></button><button className="secondary sign-out" title="Sign out" aria-label="Sign out" onClick={()=>void signOut()}><LogOut size={18}/><span>Sign out</span></button></div>
+   <div className="rail-workspace"><span className="eyebrow">{t("YOUR WORKSPACE")}</span><strong title={org.name}>{org.name}</strong></div>
+   <nav className="side-nav" aria-label="Workspace navigation">{sectionNames.map(group=><div className="nav-section" key={group}><div className="nav-group-label">{t(group)}</div>{nav.filter(n=>n.section===group).map(({icon:Icon,label,key})=><button className={active===key?'active':''} key={key} title={t(label)} aria-label={t(label)} onClick={()=>go(key)} aria-current={active===key?'page':undefined}><Icon size={21}/><span>{t(label)}</span>{active===key&&<i aria-hidden="true"/>}</button>)}</div>)}</nav>
+   <div className="sidebar-bottom"><div className="account"><div className="avatar" aria-hidden="true">{accountInitials}</div><div className="account-info"><b title={session.user.email}>{session.user.email??'Account'}</b><small>{role?.replaceAll('_',' ')??'No role'}</small></div></div><button className="secondary sign-out" title="Copy your account ID" aria-label="Copy account ID" onClick={()=>void copyAccount()}><ShieldCheck size={18}/><span>{t("Copy account ID")}</span></button><button className="secondary sign-out" title="Sign out" aria-label="Sign out" onClick={()=>void signOut()}><LogOut size={18}/><span>{t("Sign out")}</span></button></div>
   </aside>
   <div className="main-shell">
    <header className="topbar">
@@ -124,14 +150,14 @@ function AuthenticatedApp(){
      <button className="icon secondary mobile-menu" aria-label="Open menu" aria-controls="workspace-sidebar" aria-expanded={drawer} onClick={()=>setDrawer(true)}><Menu size={21}/></button>
      {collapsed&&<button className="icon secondary desktop-expand" aria-label="Expand sidebar" aria-controls="workspace-sidebar" aria-expanded={!collapsed} onClick={()=>setCollapsed(false)}><PanelLeftOpen size={20}/></button>}
      <div className="workspace-picker"><Building2 size={17}/><select aria-label="Current organisation" value={orgId} onChange={e=>switchOrganisation(e.target.value)}>{orgList.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}<option value="new">+ Join / create organisation</option></select><ChevronDown size={15}/></div>
-     <span className="breadcrumb"><ChevronRight size={14}/> <strong>{activeNav?.label}</strong></span>
+     <span className="breadcrumb"><ChevronRight size={14}/> <strong>{t(activeNav?.label??"")}</strong></span>
     </div>
-    <div className="toolbar topbar-actions"><button className="search-trigger secondary" aria-label="Find a page" onClick={()=>{setPalette(true);setQuery('')}}><Search size={19}/><span>Find a page</span><kbd>Ctrl K</kbd></button><span className="connection"><span className="pulse-dot"/> Online</span>{themeButton}<button className="icon secondary" aria-label="Open notifications" onClick={()=>go('notifications')}><Bell size={20}/></button></div>
+    <div className="toolbar topbar-actions"><button className="search-trigger secondary" aria-label="Find a page" onClick={()=>{setPalette(true);setQuery('')}}><Search size={19}/><span>{t("Find a page")}</span><kbd>Ctrl K</kbd></button><span className="connection"><span className="pulse-dot"/> {t("Online")}</span><LanguageToggle/>{themeButton}<button className="icon secondary" aria-label="Open notifications" onClick={()=>go('notifications')}><Bell size={20}/></button></div>
    </header>
    <main key={scopeKey+':'+active} className="main-content"><Suspense fallback={<Loader label="Loading module…"/>}>{content()}</Suspense>{loadError&&snap&&<div className="message error" role="alert">Refreshing data failed: {loadError}</div>}</main>
   </div>
-  <nav className="bottom-nav" aria-label="Mobile navigation">{(editor?nav.filter(n=>['dashboard','studio','master','reports'].includes(n.key)):nav).map(({key,label,icon:Icon})=><button key={key} aria-label={label} aria-current={active===key?'page':undefined} className={active===key?'active':''} onClick={()=>go(key)}><Icon size={21}/><span>{label==='Timetable Studio'?'Studio':label==='Master data'?'Data':label}</span></button>)}<button aria-label="More" aria-expanded={drawer} onClick={()=>setDrawer(true)}><Command size={20}/><span>More</span></button></nav>
-  {palette&&<div className="overlay" onClick={()=>setPalette(false)}><div className="command-palette card" role="dialog" aria-modal="true" aria-label="Find a page" onClick={e=>e.stopPropagation()}><div className="inline-field"><Search size={20}/><input autoFocus aria-label="Find a page" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Type a page name…"/><button className="icon secondary" aria-label="Close page search" onClick={()=>setPalette(false)}><X size={19}/></button></div><div className="command-results">{nav.filter(n=>n.label.toLowerCase().includes(query.toLowerCase())).map(({key,label,icon:Icon})=><button className="secondary" key={key} onClick={()=>go(key)}><Icon size={19}/>{label}<ArrowRight size={15}/></button>)}{!nav.some(n=>n.label.toLowerCase().includes(query.toLowerCase()))&&<p className="empty">No pages match your search.</p>}</div></div></div>}
+  <nav className="bottom-nav" aria-label="Mobile navigation">{(editor?nav.filter(n=>['dashboard','studio','master','reports'].includes(n.key)):nav).map(({key,label,icon:Icon})=><button key={key} aria-label={t(label)} aria-current={active===key?'page':undefined} className={active===key?'active':''} onClick={()=>go(key)}><Icon size={21}/><span>{t(label==='Timetable Studio'?'Studio':label==='Master data'?'Data':label)}</span></button>)}<button aria-label="More" aria-expanded={drawer} onClick={()=>setDrawer(true)}><Command size={20}/><span>{t("More")}</span></button></nav>
+  {palette&&<div className="overlay" onClick={()=>setPalette(false)}><div className="command-palette card" role="dialog" aria-modal="true" aria-label="Find a page" onClick={e=>e.stopPropagation()}><div className="inline-field"><Search size={20}/><input autoFocus aria-label="Find a page" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Type a page name…"/><button className="icon secondary" aria-label="Close page search" onClick={()=>setPalette(false)}><X size={19}/></button></div><div className="command-results">{nav.filter(n=>(n.label.toLowerCase().includes(query.toLowerCase())||t(n.label).toLowerCase().includes(query.toLowerCase()))).map(({key,label,icon:Icon})=><button className="secondary" key={key} onClick={()=>go(key)}><Icon size={19}/>{t(label)}<ArrowRight size={15}/></button>)}{!nav.some(n=>n.label.toLowerCase().includes(query.toLowerCase()))&&<p className="empty">No pages match your search.</p>}</div></div></div>}
   {toastView}
  </div>
 }
