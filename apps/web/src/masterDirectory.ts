@@ -1,7 +1,7 @@
 import {db,type Master,type Row} from './api';
 
 /** Academic identities are retained, including every historical foreign-key link. */
-export const archivalTables=['teachers','batches','subjects'] as const;
+export const archivalTables=['teachers','batches','subjects','classrooms'] as const;
 export type ArchivalTable=typeof archivalTables[number];
 export function isArchivalTable(table:string):table is ArchivalTable{return archivalTables.some(t=>t===table)}
 export type DirectoryStatus='active'|'archived'|'all';
@@ -11,6 +11,7 @@ export function directorySearch(row:Row,query:string,fields:string[],labels:stri
  return query.trim().toLocaleLowerCase().split(/\s+/).every(term=>text.includes(term));
 }
 export function archiveImpact(table:ArchivalTable,id:string,data:Master):string[]{
+ if(table==='classrooms')return ['New assignments and generation cannot use this classroom while archived. Historical sessions and published room labels remain stored.','Review any upcoming sessions using this room before archiving it. Restore it only after verifying its current seating capacity.'];
  if(table==='teachers'){
   const person=data.teachers.find(t=>t.id===id);return [
    'New scheduling and substitution assignments for this teacher are blocked while archived. Existing sessions remain; review upcoming timetables and arrange replacements.',

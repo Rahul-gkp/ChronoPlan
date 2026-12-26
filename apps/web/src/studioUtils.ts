@@ -1,3 +1,4 @@
+import {roomDisplay} from './roomDirectory';
 import type {Session,ScheduleVersion,Teacher,Interval} from '../../../packages/shared-types';
 import type {Master} from './api';
 export const TZ='Asia/Kolkata';
@@ -49,6 +50,6 @@ export function roomRows(m:Master,entries:Session[],days:number){return m.rooms.
  // Merge occupied intervals to avoid double counting overlaps in an invalid draft.
  const intervals=active.map(e=>[Date.parse(e.start),Date.parse(e.end)] as [number,number]).sort((a,b)=>a[0]-b[0]);
  let occupied=0;let last:[number,number]|null=null;for(const i of intervals){if(last&&i[0]<=last[1])last[1]=Math.max(last[1],i[1]);else{if(last)occupied+=(last[1]-last[0])/60000;last=[...i];}}if(last)occupied+=(last[1]-last[0])/60000;
- return {id:r.id,name:r.name,branch:branch?.name??'Unknown',sessions:active.length,occupied,available,utilization:available?Math.round(100*occupied/available):null};
+ return {id:r.id,name:roomDisplay(r),branch:branch?.name??'Unknown',sessions:active.length,occupied,available,utilization:available?Math.round(100*occupied/available):null};
 });}
 export function makeRequest(m:Master,v:ScheduleVersion):import('../../../packages/shared-types').GenerationRequest{return {blockedEvents:m.blockedEvents,weekStart:v.weekStart,timezone:m.timezone,branches:m.branches,subjects:m.subjects,teachers:m.teachers,batches:m.batches,rooms:m.rooms,slots:m.slots,availability:m.availability,travel:m.travel,requirements:m.requirements,sessionTypes:m.sessionTypes,existing:v.entries,roomsRequired:m.roomsRequired,timeLimitSeconds:20,revision:v.revision};}

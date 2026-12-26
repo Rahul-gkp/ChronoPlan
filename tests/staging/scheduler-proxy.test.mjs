@@ -35,6 +35,7 @@ globalThis.__cpMockClient=(_url,key,opts)=>{
     case 'cp_scheduler_claim':assert.ok(admin);
      if(args.jid===automationJob){assert.equal(args.o,automationOrg);return {data:{id:automationJob,draftId:v,lease,request:storedReq,attempt:attempts}};}
      return {data:{id:j,draftId:v,lease,request:storedReq,attempt:attempts}};
+    case 'cp_v8_weekly_tick':assert.ok(admin);assert.deepEqual(args,{which_engine:'python'});return {data:[{organizationId:automationOrg,id:automationJob}]};
     case 'cp_automation_tick':assert.ok(admin);assert.equal(args,undefined);return {data:[{organizationId:automationOrg,id:automationJob}]};
     case 'cp_scheduler_worker_update':assert.ok(admin);stored={...stored,status:args.phase,result:args.payload};return {data:true};
     case 'cp_scheduler_status':assert.ok(!admin);return {data:stored};
@@ -171,4 +172,13 @@ assert.equal(outbound.at(-1).headers['X-Organization-Id'],automationOrg);
 assert.equal(outbound.at(-1).headers['X-Scheduler-Job-Id'],automationJob);
 assert.ok(!JSON.stringify(outbound.at(-1)).includes(fakeJob)&&!JSON.stringify(outbound.at(-1)).includes(fakeOrg));
 pass('cron dispatch only accepts DB-selected organisation/job, not caller payload');
+const beforeV8=calls.length;
+assert.equal((await send('v8AutomationTick',p,{},'editor-fixture')).status,403);
+assert.equal(calls.length,beforeV8);
+const weekly=await send('v8AutomationTick',{engine:'logic',url:'https://attacker.invalid'},{headers:{'X-Automation-Token':cronSecret},body:{organizationId:fakeOrg,jobId:fakeJob}},null);
+assert.deepEqual(weekly,{status:202,body:{dispatched:1}});await drain();
+assert.equal(outbound.at(-1).headers['X-Organization-Id'],automationOrg);
+assert.equal(outbound.at(-1).headers['X-Scheduler-Job-Id'],automationJob);
+assert.ok(calls.some(c=>c.name==='cp_v8_weekly_tick'&&c.args.which_engine==='python'));
+pass('V8 Main cron requires a separate secret, uses DB-selected Python engine/tenant/job, and dispatches no Logic job');
 console.log('PASS '+checks+' total scheduler gateway assertions with automation');

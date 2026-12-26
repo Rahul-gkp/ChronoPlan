@@ -1,7 +1,7 @@
 import {isManagedTeacher} from './teacherLogin';
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ComponentType} from 'react';
 import type {Session as AuthSession} from '@supabase/supabase-js';
-import {Activity,ArrowRight,BarChart3,Bell,Building2,CalendarDays,CalendarRange,ChevronDown,ChevronRight,Command,Database,FileUp,LayoutDashboard,LogOut,Menu,Monitor,Moon,PanelLeftClose,PanelLeftOpen,Search,Settings2,ShieldCheck,Sun,X,Workflow,ClipboardList,FileChartColumn,FileDown,History,UserCheck,HardDrive,Users,Settings as SettingsIcon} from 'lucide-react';
+import {Activity,ArrowRight,BarChart3,Bell,Building2,CalendarDays,CalendarRange,CalendarPlus,ChevronDown,ChevronRight,Command,Database,FileUp,LayoutDashboard,LogOut,Menu,Monitor,Moon,PanelLeftClose,PanelLeftOpen,Search,Settings2,ShieldCheck,Sun,X,Workflow,ClipboardList,FileChartColumn,FileDown,History,UserCheck,HardDrive,Users,Settings as SettingsIcon} from 'lucide-react';
 import {db,configured,orgs,master,versions,rpc,type Org,type Master} from './api';
 import {brandingStyle,safeBranding,type Branding} from './branding';
 import {APP_BASE_PATH} from './runtimePaths';
@@ -27,6 +27,7 @@ const Notifications=lazy(()=>import('./Notifications'));
 const AdminMembers=lazy(()=>import('./AdminMembers'));
 const CalendarEvents=lazy(()=>import('./CalendarEvents'));
 const V7Staged=lazy(()=>import('./V7Staged'));
+const V8Weekly=lazy(()=>import('./V8Weekly'));
 const V7Rules=lazy(()=>import('./V7Rules'));
 const V7Exams=lazy(()=>import('./V7Exams'));
 const V7Staff=lazy(()=>import('./V7Staff'));
@@ -38,7 +39,7 @@ const V7History=lazy(()=>import('./V7History'));
 const V7Backup=lazy(()=>import('./V7Backup'));
 const V7ExportDesigner=lazy(()=>import('./V7ExportDesigner'));
 type Nav={key:string;label:string;icon:ComponentType<{size?:number}>;section:string};
-const mainNav:Nav[]=[{key:'dashboard',label:'Overview',icon:LayoutDashboard,section:'Workspace'},{key:'studio',label:'Timetable Studio',icon:CalendarRange,section:'Scheduling'},{key:'staged',label:'Multi-stage generation',icon:Workflow,section:'Scheduling'},{key:'rules',label:'Scheduling rules',icon:Settings2,section:'Scheduling'},{key:'exams',label:'Examination planner',icon:ClipboardList,section:'Scheduling'},{key:'finder',label:'Free-slot finder',icon:Search,section:'Scheduling'},{key:'operations',label:'Academic operations',icon:Activity,section:'Scheduling'},{key:'calendar',label:'Academic calendar',icon:CalendarDays,section:'Scheduling'},{key:'master',label:'Master data',icon:Database,section:'Management'},{key:'imports',label:'Import centre',icon:FileUp,section:'Management'},{key:'reports',label:'Reports',icon:BarChart3,section:'Management'},{key:'daily',label:'Daily class report',icon:FileChartColumn,section:'Management'},{key:'export',label:'Export designer',icon:FileDown,section:'Management'},{key:'history',label:'Version comparison',icon:History,section:'Management'},{key:'staff',label:'Staff requests',icon:UserCheck,section:'Administration'},{key:'backup',label:'Backup & recovery',icon:HardDrive,section:'Administration'},{key:'board',label:'Reception board',icon:Monitor,section:'Administration'},{key:'notifications',label:'Notifications',icon:Bell,section:'Administration'},{key:'settings',label:'Settings',icon:SettingsIcon,section:'Administration'},{key:'members',label:'Members & roles',icon:Users,section:'Administration'}];
+const mainNav:Nav[]=[{key:'dashboard',label:'Overview',icon:LayoutDashboard,section:'Workspace'},{key:'studio',label:'Timetable Studio',icon:CalendarRange,section:'Scheduling'},{key:'weekly',label:'Generate Next Week',icon:CalendarPlus,section:'Scheduling'},{key:'staged',label:'Multi-stage generation',icon:Workflow,section:'Scheduling'},{key:'rules',label:'Scheduling rules',icon:Settings2,section:'Scheduling'},{key:'exams',label:'Examination planner',icon:ClipboardList,section:'Scheduling'},{key:'finder',label:'Free-slot finder',icon:Search,section:'Scheduling'},{key:'operations',label:'Academic operations',icon:Activity,section:'Scheduling'},{key:'calendar',label:'Academic calendar',icon:CalendarDays,section:'Scheduling'},{key:'master',label:'Master data',icon:Database,section:'Management'},{key:'imports',label:'Import centre',icon:FileUp,section:'Management'},{key:'reports',label:'Reports',icon:BarChart3,section:'Management'},{key:'daily',label:'Daily class report',icon:FileChartColumn,section:'Management'},{key:'export',label:'Export designer',icon:FileDown,section:'Management'},{key:'history',label:'Version comparison',icon:History,section:'Management'},{key:'staff',label:'Staff requests',icon:UserCheck,section:'Administration'},{key:'backup',label:'Backup & recovery',icon:HardDrive,section:'Administration'},{key:'board',label:'Reception board',icon:Monitor,section:'Administration'},{key:'notifications',label:'Notifications',icon:Bell,section:'Administration'},{key:'settings',label:'Settings',icon:SettingsIcon,section:'Administration'},{key:'members',label:'Members & roles',icon:Users,section:'Administration'}];
 const teacherNav:Nav[]=[{key:'teacher',label:'My timetable',icon:CalendarDays,section:'My workspace'},{key:'teacher-requests',label:'My requests',icon:CalendarRange,section:'My workspace'},{key:'notifications',label:'Notifications',icon:Bell,section:'My workspace'}];
 const branchNav:Nav[]=[{key:'branch-desk',label:'Branch workspace',icon:Building2,section:'My workspace'},{key:'notifications',label:'Notifications',icon:Bell,section:'My workspace'}];
 const restrictedNav:Nav[]=[{key:'access',label:'Workspace access',icon:ShieldCheck,section:'My workspace'},{key:'notifications',label:'Notifications',icon:Bell,section:'My workspace'}];
@@ -66,6 +67,7 @@ function AuthenticatedApp(){
  const [session,setSession]=useState<AuthSession|null>(null),[authLoaded,setAuthLoaded]=useState(false),[recovery,setRecovery]=useState(false),[route,setRoute]=useState(getHash),[online,setOnline]=useState(navigator.onLine),[theme,setTheme]=useState(localStorage.getItem('cp-theme')==='dark'?'dark':'light');
  const [toast,setToast]=useState(''),[orgList,setOrgList]=useState<Org[]>([]),[orgId,setOrgId]=useState(''),[orgLoaded,setOrgLoaded]=useState(false),[orgError,setOrgError]=useState(''),[createOpen,setCreateOpen]=useState(false);
  const [roleInfo,setRoleInfo]=useState<{key:string;role:string|null}|null>(null),[snapshot,setSnapshot]=useState<{key:string;data:Master;versions:ScheduleVersion[]}|null>(null),[loadError,setLoadError]=useState(''),[collapsed,setCollapsed]=useState(true),[drawer,setDrawer]=useState(false),[palette,setPalette]=useState(false),[query,setQuery]=useState('');
+ const [weeklyAuto,setWeeklyAuto]=useState(false),[studioTarget,setStudioTarget]=useState<{id:string;repair?:boolean}|null>(null);
  const [signingOut,setSigningOut]=useState(false),signingOutRef=useRef(false);
  const scopeKey=session&&orgId?session.user.id+':'+orgId:'';
  const role=roleInfo?.key===scopeKey?roleInfo.role:null;
@@ -91,7 +93,7 @@ function AuthenticatedApp(){
  useEffect(()=>{if(editor)void refresh().catch(()=>{})},[editor,refresh]);
  const nav=editor?mainNav.filter(n=>(!['members','backup'].includes(n.key)||role==='owner')&&(!['master','settings','board','rules','staff','daily'].includes(n.key)||manager)):role==='teacher'?teacherNav:role==='branch_manager'?branchNav:restrictedNav;
  const active=nav.some(n=>n.key===route)?route:nav[0].key;
- function go(route:string){setRoute(route);location.hash=route;setDrawer(false);setPalette(false);setQuery('')}
+ function go(route:string,target?:{id:string;repair?:boolean}){setWeeklyAuto(false);setStudioTarget(route==='studio'&&target?target:null);setRoute(route);location.hash=route;setDrawer(false);setPalette(false);setQuery('')}
  useEffect(()=>{const fn=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setPalette(p=>!p)}if(e.key==='Escape'){setPalette(false);setDrawer(false)}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn)},[]);
  async function signOut(){if(!db||signingOutRef.current)return;signingOutRef.current=true;setSigningOut(true);try{const warning=await detachPushOnSignOut();const {error}=await db.auth.signOut();if(error)report(error.message);else if(warning)report(warning)}catch(e){report(String(e))}finally{signingOutRef.current=false;setSigningOut(false)}}
  async function copyAccount(){if(!session)return;try{await navigator.clipboard.writeText(session.user.id);report('Account ID copied')}catch{report('Account ID: '+session.user.id)}}
@@ -119,7 +121,8 @@ function AuthenticatedApp(){
   if(!editor)return <div className="card restricted"><div className="metric-icon amber"><ShieldCheck size={24}/></div><h1>Workspace access</h1><p>{role?'Your '+role.replaceAll('_',' ')+' role does not currently have an administrative timetable workspace.':'This user does not have a verified workspace role.'} Ask your organisation owner for the appropriate access.</p><button className="secondary" onClick={()=>void loadRole()}>Recheck access</button></div>;
   if(!snap){if(loadError)return <div className="card"><h2>Could not load timetable data</h2><p role="alert" className="error">{loadError}</p><button onClick={()=>void refresh().catch(e=>report(String(e)))}>Retry</button></div>;return <Loader label="Loading academic records…"/>}
   const props={o:orgId,m:snap.data,versions:snap.versions,refresh,report,role:role??undefined};
-  if(active==='studio')return <Studio {...props}/>;
+  if(active==='studio'){if(studioTarget&&!snap.versions.some(v=>v.id===studioTarget.id))return <div className="card"><p className="error" role="alert">The selected weekly version is unavailable in this workspace. Reload before editing.</p><div className="toolbar"><button onClick={()=>void refresh().catch(e=>report(String(e)))}>Reload versions</button><button className="secondary" onClick={()=>go('weekly')}>Return to weekly review</button><button className="secondary" onClick={()=>go('studio')}>Open Studio normally</button></div></div>;return <Studio {...props} initialVersionId={studioTarget?.id} initialMode={studioTarget?.repair?'repair':'fill'}/>;}
+  if(active==='weekly')return <V8Weekly o={orgId} role={role??undefined} refresh={refresh} report={report} autoGenerate={weeklyAuto} onAutoConsumed={()=>setWeeklyAuto(false)} onConfigure={()=>go('master')} onStudio={(id,repair)=>go('studio',id?{id,repair}:undefined)}/>;
   if(active==='staged')return <V7Staged {...props}/>;
   if(active==='rules'&&manager)return <V7Rules {...props}/>;
   if(active==='exams')return <V7Exams {...props}/>;
@@ -137,7 +140,7 @@ function AuthenticatedApp(){
   if(active==='board'&&manager)return <BoardLinks o={orgId} m={snap.data} slug={org.slug} refresh={refresh} report={report} role={role!}/>;
   if(active==='settings'&&manager)return <Settings o={orgId} org={org} data={snap.data} refresh={refresh} report={report} role={role!}/>;
   if(active==='members'&&role==='owner')return <AdminMembers o={orgId} report={report}/>;
-  return <Dashboard data={snap.data} versions={snap.versions} go={go} manager={manager}/>;
+  return <Dashboard data={snap.data} versions={snap.versions} go={go} manager={manager} onGenerateNext={()=>{go('weekly');setWeeklyAuto(true)}}/>;
  };
  const activeNav=nav.find(n=>n.key===active);
  const accountLabel=isManagedTeacher(session.user)?(session.user.email?.split('@')[0]??'Teacher account'):(session.user.email??'Account');

@@ -65,7 +65,7 @@ function admin(){
 }
 type Admin=ReturnType<typeof admin>;
 function safeRPCError(message?:string){
- const known=['Draft changed or not editable','Request draft, revision or week mismatch','Invalid or oversized generation request','Two active generation jobs already exist','Forbidden'];
+ const known=['Draft changed or not editable','Request draft, revision or week mismatch','Invalid or oversized generation request','Two active generation jobs already exist','Automatic weekly generation is running; cancel or wait before generating manually','Forbidden'];
  return known.find(m=>message?.includes(m))??'Scheduler job store is unavailable';
 }
 async function dispatch(a:Admin,remote:RemoteConfig,o:string,jid:string){
@@ -116,6 +116,19 @@ Deno.serve(async req=>{
   if(new TextEncoder().encode(raw).byteLength>4100000)return reply({error:'Request too large'},413);
   let input:any;try{input=JSON.parse(raw)}catch{return reply({error:'Invalid JSON'},400)}
   const {organizationId:o,action,payload,jobId:jid}=input??{};
+  // V8 weekly automation uses a separate tenant/week queue, selected by the database.
+  // No caller-supplied organization, engine, or scheduler payload is trusted.
+  if(action==='v8AutomationTick'){
+   const secret=Deno.env.get('SCHEDULER_AUTOMATION_CRON_SECRET')??'';
+   if(secret.length<32||!safeEqual(req.headers.get('X-Automation-Token')??'',secret))return reply({error:'Forbidden'},403);
+   const a=admin();const {data,error}=await a.rpc('cp_v8_weekly_tick',{which_engine:'python'});
+   if(error||!Array.isArray(data))return reply({error:'V8 automatic queue unavailable'},503);
+   const remote=remoteConfig();
+   if(!remote)return reply({error:'Python scheduler unavailable; choose Logic engine or configure worker'},503);
+   const due=data.filter(j=>uuid(j.organizationId)&&uuid(j.id)).slice(0,8);
+   await background(Promise.all(due.map(j=>dispatch(a,remote,j.organizationId,j.id))));
+   return reply({dispatched:due.length},202);
+  }
   // Dedicated cron-only action; no caller-supplied tenant or payload is trusted.
   if(action==='automationTick'){
    const secret=Deno.env.get('SCHEDULER_AUTOMATION_CRON_SECRET')??'';

@@ -1,3 +1,4 @@
+import {labeledRooms} from './roomDirectory';
 import type {PaperSize} from "exceljs";
 import type {Master} from './api';
 import type {ScheduleVersion,Session} from '../../../packages/shared-types';
@@ -44,7 +45,7 @@ function agenda(m:Master,entries:Session[],d:ExportDesign):ExportTable{
  return {name:'Session list',headers,widths,rows:entries.map(e=>{
   const type=m.sessionTypes.find(x=>x.id===e.typeId);
   const values=[isoDay(e.start,m.timezone),time(e.start,m.timezone),time(e.end,m.timezone),named(m.branches,e.branchId,d.names),list(m.batches,e.batchIds,d.names),sessionHeading(e,m,d),named(m.sessionTypes,e.typeId,d.names)];
-  if(d.showTeachers)values.push(list(m.teachers,e.teacherIds,d.names));if(d.showRooms)values.push(list(m.rooms,e.roomIds,d.names));if(d.showStatus)values.push(...statusPair(e));
+  if(d.showTeachers)values.push(list(m.teachers,e.teacherIds,d.names));if(d.showRooms)values.push(list(labeledRooms(m.rooms),e.roomIds,d.names));if(d.showStatus)values.push(...statusPair(e));
   return values.map((text,i)=>({text,fill:i===5?pale(tone(d,type?.color)):undefined}));
  })};
 }
@@ -66,7 +67,7 @@ function matrix(m:Master,entries:Session[],d:ExportDesign):ExportTable[]{
    if(!rows.has(key))rows.set(key,{day,range,start:Date.parse(e.start),end:Date.parse(e.end),cells:subset.map(()=>[])});
    const row=rows.get(key)!;indices.forEach(n=>row.cells[n].push(e));
   }
-  function block(e:Session){return [sessionHeading(e,m,d),named(m.sessionTypes,e.typeId,d.names),e.batchIds.length>1?'Combined: '+list(m.batches,e.batchIds,d.names):'',d.showTeachers?'Teacher: '+list(m.teachers,e.teacherIds,d.names):'',d.showRooms?'Room: '+list(m.rooms,e.roomIds,d.names):'',d.showStatus?statusOf(e):''].filter(Boolean).join('\n')}
+  function block(e:Session){return [sessionHeading(e,m,d),named(m.sessionTypes,e.typeId,d.names),e.batchIds.length>1?'Combined: '+list(m.batches,e.batchIds,d.names):'',d.showTeachers?'Teacher: '+list(m.teachers,e.teacherIds,d.names):'',d.showRooms?'Room: '+list(labeledRooms(m.rooms),e.roomIds,d.names):'',d.showStatus?statusOf(e):''].filter(Boolean).join('\n')}
   const sorted=[...rows.values()].sort((a,b)=>a.start-b.start||a.end-b.end);
   groups.push({name:'Batch matrix '+(groups.length+1),headers:['Date','Time',...subset.map(id=>{
    const b=m.batches.find(x=>x.id===id);return id?named(m.batches,id,d.names)+(b?' · '+named(m.branches,b.branchId,d.names):''):'No batch assigned';

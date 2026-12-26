@@ -1,3 +1,4 @@
+import {roomDisplay} from './roomDirectory';
 import {useEffect,useRef,useState} from 'react';
 import {CalendarCheck,CheckCircle2,ClipboardCheck,FileDown,GraduationCap,Plus,Printer,Users,AlertTriangle} from 'lucide-react';
 import type {Master} from './api';
@@ -108,7 +109,7 @@ export default function V7Exams({o,m,versions,refresh,report,role}:Props){
      </div>
      <div className="exam-resource-grid">
       <Choices label="Participating batches" values={f.batchIds} onChange={batchIds=>update({batchIds})} options={m.batches.filter(b=>b.active&&b.branchId===f.branchId).map(b=>({id:b.id,name:b.name,detail:b.code+' · '+b.strength+' students',blocked:!!f.subjectId&&!b.subjectIds.includes(f.subjectId)&&f.status!=='cancelled'}))}/>
-      <Choices label="Classrooms" values={f.roomIds} onChange={roomIds=>update({roomIds})} options={m.rooms.filter(r=>r.active&&r.branchId===f.branchId).map(r=>({id:r.id,name:r.name,detail:r.code+' · '+r.capacity+' seats'}))}/>
+      <Choices label="Classrooms" values={f.roomIds} onChange={roomIds=>update({roomIds})} options={m.rooms.filter(r=>r.active&&r.branchId===f.branchId).map(r=>({id:r.id,name:roomDisplay(r),detail:r.code+' · '+r.capacity+' seats'}))}/>
       <Choices label="Invigilators" values={f.teacherIds} onChange={teacherIds=>update({teacherIds})} options={m.teachers.filter(t=>t.active&&t.branchIds.includes(f.branchId)).map(t=>({id:t.id,name:t.name,detail:examInvigilatorEligible(t,f)?t.code:t.code+' · check subject/batch eligibility or weekly off',blocked:!examInvigilatorEligible(t,f)&&f.status!=='cancelled'}))}/>
      </div>
      <p className={f.roomIds.length&&totals.shortfall?'error exam-capacity':'draft-note exam-capacity'}><strong>{totals.students}</strong> {t('students')} · <strong>{totals.seats}</strong> {t('selected seats')} {f.roomIds.length&&totals.shortfall?(' · '+totals.shortfall+' '+t('seats short')):''}. {!f.roomIds.length&&(m.roomsRequired||formType?.roomRequired)?t('Room allocation required.'):''}</p>

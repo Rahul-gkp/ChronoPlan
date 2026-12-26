@@ -526,3 +526,31 @@
 @media(max-width:700px){.planner-mobile-adjust{display:block;margin-top:.4rem}.planner-mobile-adjust label{display:flex;align-items:center;gap:.6rem;font-size:.8rem}.planner-mobile-adjust select{min-height:44px;flex:1;min-width:0}}
 
 .ops-quick-substitution{scroll-margin-top:90px}.ops-quick-substitution:focus{outline:2px solid #6372d9;outline-offset:3px}.ops-best-match{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-top:1rem;flex-wrap:wrap}.ops-best-match p{margin:0;flex:1;min-width:12rem}@media(max-width:700px){.ops-best-match{align-items:stretch;flex-direction:column}.ops-best-match button{min-height:44px}}
+
+/* V8 manual entry: explain academic eligibility at the point of selection. */
+.studio-editor .session-eligibility{grid-column:1/-1;display:grid;gap:12px;min-width:0}
+.studio-editor .session-eligibility h3{font-size:14px;font-weight:720;margin:0 0 6px}
+.studio-editor .session-eligibility h3 small{font-size:11px;color:var(--muted);font-weight:500}
+.studio-editor .session-eligibility p,.studio-editor .room-choice-hint{font-size:12px;line-height:1.45;color:var(--muted);margin:4px 0 7px;display:block}
+.studio-editor .eligibility-choices{max-height:220px;overscroll-behavior:contain;display:grid;gap:4px}
+.studio-editor .eligibility-choices label{min-height:42px;margin:0;padding:6px 5px;gap:9px;font-size:12px}
+.studio-editor .eligibility-choices label>span{min-width:0;overflow-wrap:anywhere;display:grid;gap:2px}
+.studio-editor .eligibility-choices label input{width:18px;height:18px;flex:0 0 auto;align-self:flex-start;margin:3px 0 0}
+.studio-editor .eligibility-choices .eligibility-reason{color:#a23822;font-weight:570}
+.studio-editor .eligibility-invalid-choice{background:#fff4e650;border-radius:8px}
+.studio-editor .eligibility-search{margin:4px 0 7px;min-height:40px;max-width:100%}
+.studio-editor .eligibility-show{margin-top:8px;min-height:40px;white-space:normal}
+.studio-editor .eligibility-issue-panel{border:1px solid #cf833a70;border-radius:13px;padding:11px;background:#fff4e650;overflow-wrap:anywhere}
+.studio-editor .eligibility-issue-panel h3{display:flex;align-items:center;gap:6px;color:#935119}
+.studio-editor .eligibility-issue-panel ul{margin:6px 0;padding-left:19px;font-size:12px;line-height:1.55}
+.studio-editor .eligibility-issue-panel button{min-height:39px;white-space:normal}
+.studio-editor .eligibility-check{display:flex;flex-direction:row;align-items:flex-start;gap:9px;margin:7px 0;padding:7px;border-radius:8px;background:var(--surface)}
+.studio-editor .eligibility-check input{width:19px;height:19px;flex:0 0 auto;margin:0}
+.studio-editor .eligibility-check span{font-size:12px;line-height:1.45}
+.studio-editor .eligibility-actions{display:flex;flex-wrap:wrap;gap:8px}
+.studio-editor .eligibility-success{display:flex;align-items:flex-start;gap:6px;font-size:12px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px}
+.studio-editor .session-editor-actions .session-save-note{flex:1 0 100%;font-size:12px;color:var(--muted)}
+.studio-editor .session-save-error{overflow-wrap:anywhere}
+[data-theme=dark] .studio-editor .eligibility-choices .eligibility-reason,[data-theme=dark] .studio-editor .eligibility-issue-panel h3{color:#ffcba7}
+[data-theme=dark] .studio-editor .eligibility-invalid-choice,[data-theme=dark] .studio-editor .eligibility-issue-panel{background:#573d2838}
+@media(max-width:700px){.studio-editor .eligibility-choices label{min-height:44px}.studio-editor .eligibility-show,.studio-editor .eligibility-issue-panel button{min-height:44px;width:100%}.studio-editor .eligibility-search{font-size:16px}.studio-editor .session-editor-actions .session-save-note{grid-column:1/-1}.studio-editor .session-editor-actions{background:var(--surface);padding-top:9px;border-top:1px solid var(--line)}.app-shell:has(.studio-editor)>.toast{bottom:auto;top:calc(6px + env(safe-area-inset-top));}}

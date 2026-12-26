@@ -39,6 +39,7 @@ jobs:
       - run: npm test
       - run: npm run draft-editing
       - run: node scheduler-jobs.test.mjs
+      - run: node logic-shared-jobs.test.mjs
       - run: node push-board.test.mjs
       - run: node master-teacher-invite.test.mjs
       - run: node automation.test.mjs
@@ -51,6 +52,10 @@ jobs:
       - run: node master-directory-archive.test.mjs
       - run: node v7-branding.test.mjs
       - run: node v7-easy-publish.test.mjs
+      - run: node v8-building-rooms.test.mjs
+      - run: node --experimental-strip-types v8-weekly-automation.test.mjs
+      - run: node v8-weekly-context.test.mjs
+      - run: node v8-session-eligibility.test.mjs
       - run: node --test push-policy.test.mjs
   web:
     runs-on: ubuntu-latest
@@ -99,6 +104,10 @@ jobs:
           node --test tests/e2e/v7-branding-mocked.cjs
           node --test tests/e2e/v7-easy-publish-mocked.cjs
           node --test tests/e2e/v6-review-mocked.cjs
+          node --test tests/e2e/v8-building-rooms-mocked.cjs
+          node --test tests/e2e/v8-weekly-automation-mocked.cjs
+          node --test tests/e2e/v8-weekly-mocked.cjs
+          node --test tests/e2e/v8-session-eligibility-mocked.cjs
         working-directory: .
       - name: Verify nested GitHub Pages public routes
         env:

@@ -10,7 +10,7 @@ export const masterKinds:Record<MasterKind,Column[]> = {
  branches:[col('name','Branch name',['branch'],true),col('code','Branch code',[],true),col('open','Open',['opening time']),col('close','Close',['closing time'])],
  teachers:[col('name','Teacher name',['teacher','full name'],true),col('code','Teacher code',['alias','short code'],true),col('email','Email'),col('mobile','Mobile',['phone','mobile number']),col('weekly_offs','Weekly offs',['days off']),col('max_daily_lectures','Max daily lectures'),col('max_weekly_lectures','Max weekly lectures'),col('max_daily_minutes','Max daily minutes'),col('max_consecutive','Max consecutive'),col('min_break_minutes','Minimum break minutes')],
  batches:[col('name','Batch name',[],true),col('code','Batch code',['batch'],true),col('branch','Branch',['branch code'],true),col('course','Course',['course code']),col('strength','Student strength',['students','capacity']),col('operating_days','Operating days'),col('max_daily_classes','Max daily classes')],
- classrooms:[col('name','Room name',['classroom'],true),col('code','Room code',['classroom code'],true),col('branch','Branch',['branch code'],true),col('capacity','Capacity',['seating capacity'],true)],
+ classrooms:[col('name','Room name',['classroom'],true),col('code','Room code',['classroom code'],true),col('branch','Branch',['branch code'],true),col('capacity','Capacity',['seating capacity'],true),col('building','Building name',['building'],false)],
  subjects:[col('name','Subject name',['subject'],true),col('code','Subject code',[],true)],
  courses:[col('name','Course name',['course'],true),col('code','Course code',[],true)],
  teacher_availability:[col('teacher','Teacher',['teacher code'],true),col('branch','Branch',['branch code']),col('date','Date',[],true),col('start','Start',['starts at'],true),col('end','End',['ends at'],true),col('state','State',['availability'],true)],
@@ -116,7 +116,7 @@ export function checkMaster(rows:ReviewRow[],kind:MasterKind,m:Master):Checked<R
   if(kind==='batches'){
    const c=resolve(f.course||'',m.courses,'Course',e,false);
    r={...r,course_id:c?.id??null,strength:integer(f.strength??'','Strength',e,0),operating_days:f.operating_days?.trim()?weekdayList(f.operating_days,e,'Operating days'):[1,2,3,4,5,6,7],max_daily_classes:integer(f.max_daily_classes??'','Max daily classes',e,6,1)}
-  }else r={...r,capacity:integer(f.capacity??'','Capacity',e,undefined,1)};
+  }else {const building=(f.building??'').trim();if(building.length>80)e.push('Building name must be at most 80 characters');r={...r,capacity:integer(f.capacity??'','Capacity',e,undefined,1),...(building?{building_name:building}:{})};}
  }else if(kind==='teacher_availability'){
   const t=resolve(f.teacher||'',m.teachers,'Teacher',e),b=resolve(f.branch||'',m.branches,'Branch',e,false);
   const d=normalizedDate(f.date||''),a=normalizedTime(f.start||''),z=normalizedTime(f.end||'');

@@ -1,3 +1,47 @@
+# V8.0 Ultra — Smart Auto Scheduler, Main Edition (Python/OR-Tools CP-SAT)
+
+**Release status:** new `release/v8-ultra` source branch only. The existing live V7 main branches, shared Supabase database, deployed gateway versions and existing Railway service are intentionally untouched. No data has been seeded, no migration or Cron has been run against production, and no live deployment is triggered from this release branch. See [V8 operator/deployment guide](docs/V8_SMART_SCHEDULER.md).
+
+## Completed source changes
+
+- Dashboard and sidebar Generate Next Week workflow: organisation-timezone next Monday–Sunday, verified teacher and batch eligibility, requirement-based staged generation, room and teacher workload review, previous published pattern preference, actionable missing targets and conflict checks. Existing draft data, locked sessions, examinations and published history protected. Explicit manager review and publication only.
+- Branch/building classroom management: configurable editable range defaults 1–12, independent Khajanchi or any other branch/building, explicit preview/confirm, duplicate checks, archived unverified capacity, restore with real seats and room-policy readiness. Existing room identities remain intact.
+- Optional weekly generation: single engine per organisation, weekday/minute/timezone, shared dedup ledger, isolated Main/Logic leases, stale-input rejection, cancellation and manager notification. Disabled until separately configured. Validated drafts only; never automatic publication.
+- Session eligibility: informative missing subject/teacher/branch/batch mappings, manager-only exact batch-subject link confirmation, no silent or guessed eligibility, in-editor authoritative error and refresh handling.
+- Shared migrations are identical in both release branches. Main source now includes previously shipped Logic migration 035 for compatible fresh deployments, without replacing the Main Python gateway. Logic keeps its native gateway and no Python service dependency.
+
+## Database files
+
+- `035_logic_shared_jobs.sql` — SHA-256 `1778f3525122258030ada23aa8bb0c23adea2fb876c0a5ef9d04a808186a2bb1`
+- `036_v8_building_rooms.sql` — SHA-256 `c365eb6a5c142148f521943e7e135ca7febea9cf520428a22ca608bb33783524`
+- `037_v8_weekly_automation.sql` — SHA-256 `6270e570587f5a36f1c68f364ff0084d5727d3aa122a30a305ac9a422a151e47`
+- `038_v8_weekly_context.sql` — SHA-256 `ddc9e979227d801ee5fb6862b0bff736c7d217ee427ba69dbfc81329f0e053d8`
+- `039_v8_session_eligibility.sql` — SHA-256 `e8efebcbfb357af85dca9aa51fbf3256d21b9e398eef81bebb5d09f63ef66929`
+
+On the existing shared V7 database, 035 has already been applied. Only newly required 036–039 should be reviewed/applied once during a later approved deployment. Never rerun old migration files or overwrite the Main gateway.
+
+## Verified local module checks
+
+- Main CP-SAT existing solver: 34 unit + 6 integration tests. Actual SQL-generated V8 Main job payload accepted by CP-SAT, valid result applied once as an unchanged draft with manager notification; 11 automation fixture groups passed. Logic actual native solver generation and apply tested separately in 11 groups.
+- Room SQL 5 groups; Chromium 1440 and 390 px exact preview/confirmation, grouping/capacity/archive/restore. One-click wizard 6 SQL groups + 7 actual app browser scenarios (owner/operator, duplicate protection, rooms and teacher review, locked exams, stale edit and explicit publication).
+- Session eligibility DB, 4 unit checks, owner 390px/operator 360px actual browser; prior auth 4 workflows, manual edit, touch resize, undo/redo and V6 review regression passed.
+- All fixtures use invented records and reserved .invalid mock origins only.
+
+## Combined frozen release verification
+
+- The production TypeScript/Vite build and full frontend unit suite passed on both editions: Main 180 passed / 1 optional PDF skip; Logic 197 passed / 1 optional PDF skip.
+- The combined shared-schema regression suite includes normal and simulated hosted-ACL migration checks, native staging fixtures, and V8 classroom, automation, weekly context and session eligibility security tests. All tests are isolated; no hosted database changes.
+- Main gateway 24 assertions; native standalone/shared gateway checks, native solver 16 tests and staging guard regression retained. Actual Main CP-SAT and native Logic weekly job generation validated locally.
+- New feature and prior role/approval/interaction browser flows passed; GitHub Actions reruns the full suite on the release branch. Hosted cron, real account acceptance and deployment are not represented as tested.
+
+## Remaining deployment acceptance
+
+- Verify the exact GitHub release-branch workflow. Never deploy from non-main branch; Pages job checks now explicitly enforce main-only even for workflow_dispatch.
+- Stage 036–039 in an isolated Supabase project/schema, compare existing policies and version snapshots, deploy updated separately named Main and Logic gateways, then run actual authenticated generation and publication on fictional data.
+- Only after owner approval may the reviewed source be merged and frontend deployment triggered. Enable optional Cron only after confirming installed engines and project quotas. Actual Momentum teacher, branch and room records/capacities require administrator verification; no room count or teacher assignment was invented.
+
+Historical V7 record follows.
+
 # V7.0 Ultra progress — Main Edition (Python + OR-Tools CP-SAT)
 
 Historical development baseline: original V6 shared source and the separate V6 Logic Edition. The initial V7 build was confined to fresh downloadable directories, without production changes. The Main Edition has since been published through the owner-approved production release recorded below; the separate Logic Edition remains a downloadable source package and was not pushed.
