@@ -179,3 +179,7 @@
 .source-pdf .toolbar label{display:flex;align-items:center;gap:.5rem}
 .source-pdf input[type=range]{max-width:10rem}
 @media(max-width:800px){.import-inspector-grid{grid-template-columns:minmax(0,1fr)}.source-page-scroll{max-height:45vh}.import-source-inspector{padding:.75rem;scroll-margin-top:85px}}
+.import-date-changes{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:12px 0}
+.import-date-changes>div{border:1px solid var(--border,#e2e8f0);border-radius:8px;padding:10px;overflow-wrap:anywhere}
+.import-date-changes small{display:block;color:var(--muted,#64748b);white-space:pre-line}
+.import-tool-block .toolbar{margin:14px 0;flex-wrap:wrap}

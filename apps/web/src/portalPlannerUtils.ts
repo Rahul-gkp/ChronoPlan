@@ -1,5 +1,5 @@
 import {addDay,isoDay,localTime} from './studioUtils';
-export type PortalLesson={id:string;title:string;subject:string|null;start:string;end:string;status:string;detail:string[];type?:string;actual?:string|null};
+export type PortalLesson={id:string;title:string;subject:string|null;start:string;end:string;status:string;detail:string[];type?:string;actual?:string|null;updated?:boolean};
 export const weekDays=(start:string)=>Array.from({length:7},(_,i)=>addDay(start,i));
 export const orderedLessons=(entries:PortalLesson[])=>[...entries].sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||a.id.localeCompare(b.id));
 export const lessonsForDay=(entries:PortalLesson[],day:string)=>orderedLessons(entries.filter(e=>isoDay(e.start)===day));

@@ -6,6 +6,7 @@ import {safeBranding,brandingStyle,type Branding} from './branding';
 import {addDay,formatTime,monday,utcFromLocal,localTime} from './studioUtils';
 import {PortalAgenda,PortalHero,PortalWeekNav,usePlannerClock} from './PortalPlanner';
 import type {PortalLesson} from './portalPlannerUtils';
+import {compareRevision,type RevisionDelta} from './v9Revision';
 import {teacherWeekSummary} from './boardUtils';
 import TeacherBatchDirectory from './TeacherBatchDirectory';
 import './board.css';
@@ -17,6 +18,8 @@ export default function TeacherSchedule({o,week}:{o:string;week?:string}){
  const {t}=useLocale();
  const [w,setW]=useState(week??monday()),[data,setData]=useState<Portal|null>(null),[error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[online,setOnline]=useState(navigator.onLine),[fetchedAt,setFetchedAt]=useState('');
  const [s,setS]=useState(''),[e,setE]=useState(''),[reason,setReason]=useState(''),[reporting,setReporting]=useState<Entry|null>(null),[status,setStatus]=useState('confirmed_completed'),[note,setNote]=useState('');
+ const [changes,setChanges]=useState<RevisionDelta|null>(null);
+ const previous=useRef<Portal|null>(null);
  const generation=useRef(0);const now=usePlannerClock();
  const [tab,setTab]=useState<'personal'|'batches'>('personal');
  useEffect(()=>{setTab('personal')},[o]);
@@ -24,12 +27,12 @@ export default function TeacherSchedule({o,week}:{o:string;week?:string}){
   const id=++generation.current;
   if(!navigator.onLine){setData(null);setFetchedAt('');setLoading(false);setError('A connection is required to verify your teacher account and fetch your timetable.');return;}
   setLoading(true);
-  try{const result=await rpc<Portal>('cp_teacher_portal',{o,w});if(id===generation.current&&navigator.onLine){setData(result);setFetchedAt(new Date().toISOString());setError('')}}catch(x){if(id===generation.current){setData(null);setFetchedAt('');setError(String(x))}}finally{if(id===generation.current)setLoading(false)}
+  try{const result=await rpc<Portal>('cp_teacher_portal',{o,w});if(id===generation.current&&navigator.onLine){const old=previous.current;if(old&&old.weekStart===result.weekStart&&old.teacherId===result.teacherId){const delta=compareRevision(old.entries,result.entries);if(delta.addedOrChanged.length||delta.removedOrChanged)setChanges(delta)}else setChanges(null);previous.current=result;setData(result);setFetchedAt(new Date().toISOString());setError('')}}catch(x){if(id===generation.current){setData(null);setFetchedAt('');setError(String(x))}}finally{if(id===generation.current)setLoading(false)}
  }
  useEffect(()=>{
-  setData(null);setFetchedAt('');setReporting(null);void load();
+  previous.current=null;setChanges(null);setData(null);setFetchedAt('');setReporting(null);void load();
   const t=setInterval(()=>void load(),60000);
-  const onOffline=()=>{setOnline(false);generation.current++;setData(null);setFetchedAt('');setReporting(null);setLoading(false);setError('A connection is required to verify your teacher account and fetch your timetable.')};
+  const onOffline=()=>{setOnline(false);generation.current++;previous.current=null;setChanges(null);setData(null);setFetchedAt('');setReporting(null);setLoading(false);setError('A connection is required to verify your teacher account and fetch your timetable.')};
   const onOnline=()=>{setOnline(true);void load()};
   window.addEventListener('offline',onOffline);window.addEventListener('online',onOnline);
   return()=>{clearInterval(t);window.removeEventListener('offline',onOffline);window.removeEventListener('online',onOnline);generation.current++};
@@ -43,7 +46,7 @@ export default function TeacherSchedule({o,week}:{o:string;week?:string}){
   if(!reporting||!online)return;setBusy(true);
   try{await rpc('cp_confirm_session',{o,e:reporting.id,s:status,n:note.trim()});setReporting(null);setNote('');setNotice('Session status recorded. Published timetable is unchanged.');await load()}catch(x){setError(String(x))}finally{setBusy(false)}
  }
- const lessons:PortalLesson[]=(data?.entries??[]).map(x=>({id:x.id,title:x.title,subject:x.subject,start:x.start,end:x.end,status:x.status,actual:x.actual,detail:[[x.batches.join(', '),x.branch].filter(Boolean).join(' · '),x.rooms.length?'Room: '+x.rooms.join(', '):'']}));
+ const lessons:PortalLesson[]=(data?.entries??[]).map(x=>({id:x.id,title:x.title,subject:x.subject,start:x.start,end:x.end,status:x.status,actual:x.actual,updated:!!changes?.addedOrChanged.includes(x.id),detail:[[x.batches.join(', '),x.branch].filter(Boolean).join(' · '),x.rooms.length?'Room: '+x.rooms.join(', '):'']}));
  const totals=teacherWeekSummary(data?.entries??[],now);
  function beginReport(item:PortalLesson){const entry=data?.entries.find(x=>x.id===item.id);if(!entry||entry.status==='cancelled'||!online)return;setReporting(entry);setStatus(Date.parse(entry.start)<=now?'confirmed_completed':'timing_change_requested');setNote('')}
  const brand=safeBranding(data?.branding);
@@ -53,6 +56,7 @@ export default function TeacherSchedule({o,week}:{o:string;week?:string}){
   {tab==='batches'?<TeacherBatchDirectory o={o} online={online}/>:<>
   <PortalWeekNav value={w} weekStart={data?.weekStart??w} onWeek={setW} onCurrent={()=>setW(monday())} disabled={!online} meta={<><strong>{data?'Published week of '+data.weekStart:'Personal published timetable'}</strong>{fetchedAt&&<span>Last fetched {new Date(fetchedAt).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} (IST)</span>}</>}/>
   {error&&<div className="portal-alert error" role="alert">{!online&&<WifiOff size={18}/>}<span>{error}</span></div>}{notice&&<p className="portal-alert" role="status">{notice}</p>}
+  {data&&changes&&<div className="portal-alert teacher-print-hide" role="status"><span>Schedule changed since your last check: {changes.addedOrChanged.length} added or changed sessions, {changes.removedOrChanged} previous sessions removed or changed.</span><button className="secondary" onClick={()=>setChanges(null)}>Dismiss</button></div>}
   {!!data&&<div className="teacher-summary teacher-print-hide" aria-label="Selected published week summary"><div className="portal-card"><CalendarDays size={19}/><span>{t("Today")}</span><strong>{totals.today}</strong><small>{t("Scheduled")}</small></div><div className="portal-card"><CalendarDays size={19}/><span>{t("Selected week")}</span><strong>{totals.weekly}</strong><small>{t("Assigned sessions")}</small></div><div className="portal-card"><CheckCircle2 size={19}/><span>{t("Confirmed")}</span><strong>{totals.confirmed}</strong><small>{t("Actual completed")}</small></div><div className="portal-card"><CalendarX2 size={19}/><span>{t("Cancelled")}</span><strong>{totals.cancelled}</strong><small>{t("Published sessions")}</small></div></div>}
   {loading&&!data?<div className="portal-card empty">Loading your schedule…</div>:data&&<>
    <div className="portal-workspace"><div><PortalAgenda weekStart={data.weekStart} entries={lessons} now={now} onReport={online?beginReport:undefined}/>{data.entries.length===0&&<p className="portal-alert">{t("No published sessions for this week.")}</p>}</div>

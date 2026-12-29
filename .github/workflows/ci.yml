@@ -56,6 +56,7 @@ jobs:
       - run: node --experimental-strip-types v8-weekly-automation.test.mjs
       - run: node v8-weekly-context.test.mjs
       - run: node v8-session-eligibility.test.mjs
+      - run: node v9-verified-templates.test.mjs
       - run: node --test push-policy.test.mjs
   web:
     runs-on: ubuntu-latest
@@ -86,6 +87,7 @@ jobs:
           trap 'kill "$PREVIEW_PID" || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
           npm --prefix tests/e2e test
+          node --test tests/e2e/v9-test-lab.cjs
         working-directory: .
       - name: Verify mocked browser workspace and staged workflow
         run: |

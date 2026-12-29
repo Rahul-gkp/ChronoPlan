@@ -81,9 +81,20 @@ function dateFrom(text:string):string|null{
  const m=text.match(/\b(\d{1,2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{4})\b/);
  return m?normalizedDate(m.slice(1).join('-')):null
 }
+export function sourceWeekday(text:string):number|undefined{
+ const words=text.match(/\b(MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY|SUNDAY)\b/gi)??[];
+ const days=[...new Set(words.map(w=>['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'].indexOf(w.toUpperCase())+1))];
+ return days.length===1?days[0]:undefined;
+}
+function markerOf(raw:string):ReviewRow['marker']|undefined {
+ if(/^X$/i.test(raw.trim()))return 'blocked';
+ if(/^FREE(?:\s+PERIOD)?$/i.test(raw.trim()))return 'free';
+ if(/\bCANCEL(?:LED|ED)\b/i.test(raw))return 'cancelled';
+ if(/\b(?:MAJO\s*R|MINO\s*R|MRTS|CRT|PRE[.\s-]*BOARD|DOUBT|BACKUP|HOLIDAY|BREAK|EXAM|TEST)\b/i.test(raw))return 'special';
+}
 const fullTime=(c:PdfCell)=>timeRanges(c.text).length>0;
 const headerText=(text:string)=>text.replace(/\n/g,' ').trim();
-const teacherHint=(raw:string)=>/^[a-z][a-z0-9\s]{0,10}$/i.test(raw)&&! /^(X|DOUBT|BACKUP|CRT|MRTS|MAJOR|FREE|BREAK|HOLIDAY|PREBOARD)$/i.test(raw.replace(/\s/g,''))?raw.replace(/\s/g,''):'';
+const teacherHint=(raw:string)=>/^[a-z][a-z0-9\s]{0,10}$/i.test(raw)&&!markerOf(raw)?raw.replace(/\s/g,''):'';
 export type PdfLayoutResult={rows:ReviewRow[];warnings:string[];cellCount:number;dateCount:number};
 export function extractLayout(cells:PdfCell[],page:number,pageWidth:number):PdfLayoutResult{
  const warnings:string[]=[],rows:ReviewRow[]=[];
@@ -111,7 +122,8 @@ export function extractLayout(cells:PdfCell[],page:number,pageWidth:number):PdfL
   const hs=headers.filter(h=>overlap(h.left,h.right,c.left,c.right)>Math.min(h.right-h.left,c.right-c.left)*.35);
   const ts=times.filter(t=>overlap(t.bottom,t.top,c.bottom,c.top)>Math.min(t.top-t.bottom,c.top-c.bottom)*.3);
   const byDate=dateCells.filter(d=>cy(c)>=d.bottom-eps&&cy(c)<=d.top+eps);
-  const nearestDate=byDate.length===1?dateFrom(byDate[0].text):null;
+  const sourceDateText=byDate.length===1?byDate[0].text:undefined;
+  const nearestDate=sourceDateText?dateFrom(sourceDateText):null;
   const raw=headerText(c.text);
   // Skip unrecognizable out-of-table text only if no physical/time overlap.
   if(!ts.length&&!timeRanges(raw).length)continue;
@@ -120,8 +132,9 @@ export function extractLayout(cells:PdfCell[],page:number,pageWidth:number):PdfL
   const uniqueTimes=[...new Map(explicitTimes.map(t=>[t.start+'|'+t.end,t])).values()];
   const tm=uniqueTimes.length===1?uniqueTimes[0]:undefined;
   const batchRaw=hs.map(h=>headerText(h.text)).join(' + ');
-  const rawNoClass=/^X$/i.test(raw);
-  const rawSpecial=/\b(?:MAJOR|MRTS|CRT|PRE[\s-]*BOARD|DOUBT|BACKUP|FREE|HOLIDAY|BREAK)\b/i.test(raw);
+  const marker=markerOf(raw);
+  const rawNoClass=marker==='blocked';
+  const rawSpecial=!!marker&&!rawNoClass;
   const hints:string[]=[];
   if(!nearestDate)hints.push('Date is uncertain');
   if(!tm)hints.push('Multiple or ambiguous times; enter exact start and end');
@@ -133,7 +146,7 @@ export function extractLayout(cells:PdfCell[],page:number,pageWidth:number):PdfL
   if(!rawNoClass&&!rawSpecial&&!teacherHint(raw))hints.push('Unrecognized cell text; map manually');
   if(timesOwn.length)hints.push('Cell contains its own timing; verify against header time');
   hints.push('Verify branch, batch, subject and teacher; no subject eligibility inferred.');
-  rows.push({id:'p'+page+'-'+i+'-'+rows.length,source:'Page '+page+' · '+(i===0?'morning':'evening/section '+(i+1))+' · x '+Math.round(c.left)+' y '+Math.round(c.top),evidence:{kind:'pdf',page,rect:[c.left,c.bottom,c.right,c.top]},raw:raw+' | Header: '+(batchRaw||'(blank)')+' | Time: '+ts.map(t=>headerText(t.text)).join(' / '),confidence:hints.length>2?'low':'review',included:false,reviewed:false,notes:hints,fields:{date:nearestDate||'',start:tm?.start||'',end:tm?.end||'',branch:'',batch:batchRaw,subject:'',teacher:teacherHint(raw),room:'',type:'',title:rawSpecial||rawNoClass?raw:'',status:'scheduled'}});
+  rows.push({id:'p'+page+'-'+i+'-'+rows.length,source:'Page '+page+' · '+(i===0?'morning':'evening/section '+(i+1))+' · x '+Math.round(c.left)+' y '+Math.round(c.top),sourceDateText,sourceDay:sourceDateText?sourceWeekday(sourceDateText):undefined,marker,evidence:{kind:'pdf',page,rect:[c.left,c.bottom,c.right,c.top]},raw:raw+' | Header: '+(batchRaw||'(blank)')+' | Time: '+ts.map(t=>headerText(t.text)).join(' / '),confidence:hints.length>2?'low':'review',included:false,reviewed:false,notes:hints,fields:{date:nearestDate||'',start:tm?.start||'',end:tm?.end||'',branch:'',batch:batchRaw,subject:'',teacher:teacherHint(raw),room:'',type:'',title:rawSpecial||rawNoClass?raw:'',status:marker==='cancelled'?'cancelled':'scheduled'}});
  }
  }
  if(!rows.length)warnings.push('No schedule cells could be confidently located. PDF may be scanned or use an unsupported layout.');
@@ -151,11 +164,11 @@ export function extractMatrix(sheet:import('./importCore').Sheet,headerRow:numbe
  if(!timeCols.length)return {rows:[],warnings:['No TIME column in selected header row. Choose a row with TIME and batch headings, or use normalized rows.']};
  const dateCol=header.findIndex(x=>/\bdate\b/i.test(x));
  const warnings:string[]=[];if(dateCol<0)warnings.push('Date heading not recognized. Dates must be mapped manually.');
- let currentDate='';const rows:ReviewRow[]=[];
+ let currentDate='',currentDateText='';const rows:ReviewRow[]=[];
  for(let r=headerRow+1;r<sheet.rows.length;r++){
   const source=sheet.rows[r];
   const next=dateCol>=0?dateFrom(source[dateCol]??'')||normalizedDate(source[dateCol]??''):null;
-  if(next)currentDate=next;
+  if(next){currentDate=next;currentDateText=source[dateCol]??'';}
   for(let section=0;section<timeCols.length;section++){
    const timeCol=timeCols[section];const ending=timeCols[section+1]??header.length;
    const ranges=timeRanges(source[timeCol]??'');
@@ -170,9 +183,9 @@ export function extractMatrix(sheet:import('./importCore').Sheet,headerRow:numbe
     if(!ranges.length&&!merged&&!(timeRanges(text).length))continue;
     const tmOwn=timeRanges(text),times=tmOwn.length?tmOwn:ranges;
     const tm=times.length===1&&(!merged||merged.bottom===merged.top||tmOwn.length===1)?times[0]:undefined;
-    const special=/\b(?:MAJOR|MRTS|CRT|PRE[\s-]*BOARD|DOUBT|BACKUP|FREE|HOLIDAY|BREAK)\b/i.test(text),blocked=/^X$/i.test(text);
+    const marker=markerOf(text),special=!!marker,blocked=marker==='blocked';
     const notes=['Review matrix cell; verify branch, batch, subject and teacher.',...(!tm?['Time ambiguous or merged across rows']:[]),...(!batchLabels.length||batchLabels.length>1?['Blank or combined batch headings']:[]),...(blocked?['X is an explicit blocked/no-class marker']:[])];
-    rows.push({id:'matrix-'+r+'-'+c,source:sheet.name+' · row '+(r+1)+' col '+(c+1),evidence:{kind:'sheet',row:r,header:headerRow,column:c,lastColumn:endCol},raw:text+' | Header: '+batchLabels.join(' + ')+' | Time: '+(source[timeCol]??''),confidence:notes.length>1?'low':'review',included:false,reviewed:false,notes,fields:{date:d,start:tm?.start??'',end:tm?.end??'',branch:'',batch:batchLabels.join(' + '),subject:'',teacher:teacherHint(text),room:'',type:'',title:special||blocked?text:'',status:'scheduled'}});
+    rows.push({id:'matrix-'+r+'-'+c,source:sheet.name+' · row '+(r+1)+' col '+(c+1),sourceDateText:currentDateText,sourceDay:sourceWeekday(currentDateText),marker,evidence:{kind:'sheet',row:r,header:headerRow,column:c,lastColumn:endCol},raw:text+' | Header: '+batchLabels.join(' + ')+' | Time: '+(source[timeCol]??''),confidence:notes.length>1?'low':'review',included:false,reviewed:false,notes,fields:{date:d,start:tm?.start??'',end:tm?.end??'',branch:'',batch:batchLabels.join(' + '),subject:'',teacher:teacherHint(text),room:'',type:'',title:special||blocked?text:'',status:marker==='cancelled'?'cancelled':'scheduled'}});
    }
   }
  }

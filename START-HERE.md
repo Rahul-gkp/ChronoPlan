@@ -1,3 +1,15 @@
+# GitHub V9 release branch
+
+This branch contains the reviewed V9 source, not the bundled portable build. Live V8 remains unchanged. Run `npm --prefix apps/web ci` and `npm --prefix apps/web run build` before launching the standalone test lab from this checkout. V9 test evidence below reflects the local release package; production migration/deployment was not performed.
+
+---
+
+# V9.0 Academic Autopilot — start here
+
+Read [V9 Academic Autopilot](docs/V9_ACADEMIC_AUTOPILOT.md) for the new workflows, including a no-login local fictional Test Timetable Lab. Read [V9-VERIFICATION.md](V9-VERIFICATION.md) for the test status. The V8 instructions below are historical baseline references. Do not deploy the V9 frontend against production until additive migration 040 and its staging checks have been approved.
+
+---
+
 # Start here — ChronoPlan V8.0 Ultra: Main Edition (Python + OR-Tools CP-SAT)
 
 **[V8 is live](https://rahul-gkp.github.io/ChronoPlan/).** For a fresh installation or future changes, follow this guide and use separate staging data. The existing project already has migrations 035–039; do not rerun them.

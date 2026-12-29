@@ -1,7 +1,7 @@
 import {isManagedTeacher} from './teacherLogin';
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type ComponentType} from 'react';
 import type {Session as AuthSession} from '@supabase/supabase-js';
-import {Activity,ArrowRight,BarChart3,Bell,Building2,CalendarDays,CalendarRange,CalendarPlus,ChevronDown,ChevronRight,Command,Database,FileUp,LayoutDashboard,LogOut,Menu,Monitor,Moon,PanelLeftClose,PanelLeftOpen,Search,Settings2,ShieldCheck,Sun,X,Workflow,ClipboardList,FileChartColumn,FileDown,History,UserCheck,HardDrive,Users,Settings as SettingsIcon} from 'lucide-react';
+import {Activity,ArrowRight,BarChart3,Bell,Building2,CalendarDays,CalendarRange,CalendarPlus,ChevronDown,ChevronRight,Command,Database,FileUp,LayoutDashboard,LogOut,Menu,Monitor,Moon,PanelLeftClose,PanelLeftOpen,Search,Settings2,ShieldCheck,Sun,X,Workflow,ClipboardList,FileChartColumn,FileDown,History,UserCheck,HardDrive,Users,FlaskConical,ListChecks,Settings as SettingsIcon} from 'lucide-react';
 import {db,configured,orgs,master,versions,rpc,type Org,type Master} from './api';
 import {brandingStyle,safeBranding,type Branding} from './branding';
 import {APP_BASE_PATH} from './runtimePaths';
@@ -28,6 +28,8 @@ const AdminMembers=lazy(()=>import('./AdminMembers'));
 const CalendarEvents=lazy(()=>import('./CalendarEvents'));
 const V7Staged=lazy(()=>import('./V7Staged'));
 const V8Weekly=lazy(()=>import('./V8Weekly'));
+const V9Setup=lazy(()=>import('./V9Setup'));
+const V9TestLab=lazy(()=>import('./V9TestLab'));
 const V7Rules=lazy(()=>import('./V7Rules'));
 const V7Exams=lazy(()=>import('./V7Exams'));
 const V7Staff=lazy(()=>import('./V7Staff'));
@@ -39,7 +41,7 @@ const V7History=lazy(()=>import('./V7History'));
 const V7Backup=lazy(()=>import('./V7Backup'));
 const V7ExportDesigner=lazy(()=>import('./V7ExportDesigner'));
 type Nav={key:string;label:string;icon:ComponentType<{size?:number}>;section:string};
-const mainNav:Nav[]=[{key:'dashboard',label:'Overview',icon:LayoutDashboard,section:'Workspace'},{key:'studio',label:'Timetable Studio',icon:CalendarRange,section:'Scheduling'},{key:'weekly',label:'Generate Next Week',icon:CalendarPlus,section:'Scheduling'},{key:'staged',label:'Multi-stage generation',icon:Workflow,section:'Scheduling'},{key:'rules',label:'Scheduling rules',icon:Settings2,section:'Scheduling'},{key:'exams',label:'Examination planner',icon:ClipboardList,section:'Scheduling'},{key:'finder',label:'Free-slot finder',icon:Search,section:'Scheduling'},{key:'operations',label:'Academic operations',icon:Activity,section:'Scheduling'},{key:'calendar',label:'Academic calendar',icon:CalendarDays,section:'Scheduling'},{key:'master',label:'Master data',icon:Database,section:'Management'},{key:'imports',label:'Import centre',icon:FileUp,section:'Management'},{key:'reports',label:'Reports',icon:BarChart3,section:'Management'},{key:'daily',label:'Daily class report',icon:FileChartColumn,section:'Management'},{key:'export',label:'Export designer',icon:FileDown,section:'Management'},{key:'history',label:'Version comparison',icon:History,section:'Management'},{key:'staff',label:'Staff requests',icon:UserCheck,section:'Administration'},{key:'backup',label:'Backup & recovery',icon:HardDrive,section:'Administration'},{key:'board',label:'Reception board',icon:Monitor,section:'Administration'},{key:'notifications',label:'Notifications',icon:Bell,section:'Administration'},{key:'settings',label:'Settings',icon:SettingsIcon,section:'Administration'},{key:'members',label:'Members & roles',icon:Users,section:'Administration'}];
+const mainNav:Nav[]=[{key:'dashboard',label:'Overview',icon:LayoutDashboard,section:'Workspace'},{key:'studio',label:'Timetable Studio',icon:CalendarRange,section:'Scheduling'},{key:'weekly',label:'Generate Next Week',icon:CalendarPlus,section:'Scheduling'},{key:'staged',label:'Multi-stage generation',icon:Workflow,section:'Scheduling'},{key:'test-lab',label:'Test Timetable Lab',icon:FlaskConical,section:'Scheduling'},{key:'rules',label:'Scheduling rules',icon:Settings2,section:'Scheduling'},{key:'exams',label:'Examination planner',icon:ClipboardList,section:'Scheduling'},{key:'finder',label:'Free-slot finder',icon:Search,section:'Scheduling'},{key:'operations',label:'Academic operations',icon:Activity,section:'Scheduling'},{key:'calendar',label:'Academic calendar',icon:CalendarDays,section:'Scheduling'},{key:'autopilot-setup',label:'Autopilot setup',icon:ListChecks,section:'Management'},{key:'master',label:'Master data',icon:Database,section:'Management'},{key:'imports',label:'Import centre',icon:FileUp,section:'Management'},{key:'reports',label:'Reports',icon:BarChart3,section:'Management'},{key:'daily',label:'Daily class report',icon:FileChartColumn,section:'Management'},{key:'export',label:'Export designer',icon:FileDown,section:'Management'},{key:'history',label:'Version comparison',icon:History,section:'Management'},{key:'staff',label:'Staff requests',icon:UserCheck,section:'Administration'},{key:'backup',label:'Backup & recovery',icon:HardDrive,section:'Administration'},{key:'board',label:'Reception board',icon:Monitor,section:'Administration'},{key:'notifications',label:'Notifications',icon:Bell,section:'Administration'},{key:'settings',label:'Settings',icon:SettingsIcon,section:'Administration'},{key:'members',label:'Members & roles',icon:Users,section:'Administration'}];
 const teacherNav:Nav[]=[{key:'teacher',label:'My timetable',icon:CalendarDays,section:'My workspace'},{key:'teacher-requests',label:'My requests',icon:CalendarRange,section:'My workspace'},{key:'notifications',label:'Notifications',icon:Bell,section:'My workspace'}];
 const branchNav:Nav[]=[{key:'branch-desk',label:'Branch workspace',icon:Building2,section:'My workspace'},{key:'notifications',label:'Notifications',icon:Bell,section:'My workspace'}];
 const restrictedNav:Nav[]=[{key:'access',label:'Workspace access',icon:ShieldCheck,section:'My workspace'},{key:'notifications',label:'Notifications',icon:Bell,section:'My workspace'}];
@@ -53,6 +55,9 @@ function CreateOrganisation({create,cancel,report}:{create:(name:string,slug:str
 export default function App(){return <LocaleProvider><RootApp/></LocaleProvider>}
 function RootApp(){
  const publicRoute=matchPublicRoute(APP_BASE_PATH,location.pathname);
+ const [rootRoute,setRootRoute]=useState(getHash);
+ useEffect(()=>{const cb=()=>setRootRoute(getHash());window.addEventListener('hashchange',cb);return()=>window.removeEventListener('hashchange',cb)},[]);
+ if(!publicRoute&&rootRoute==='test-lab')return <div className="main-content" style={{maxWidth:1440,margin:'auto',padding:16}}><div className="toolbar" style={{marginBottom:16}}><button className="secondary" onClick={()=>{location.hash='dashboard';setRootRoute('dashboard')}}>← Return to ChronoPlan</button><span className="eyebrow">ISOLATED TEST WORKSPACE</span></div><Suspense fallback={<Loader label="Opening Test Timetable Lab…"/>}><V9TestLab/></Suspense></div>;
  if(publicRoute){
   if(!configured)return <SetupRequired/>;
   if(publicRoute.kind==='invalid')return <div className="centered-card card"><h1>Invalid public link</h1></div>;
@@ -91,7 +96,7 @@ function AuthenticatedApp(){
  useEffect(()=>{setSnapshot(null);if(scopeKey)void loadRole()},[scopeKey,loadRole]);
  const refresh=useCallback(async()=>{if(!scopeKey||!editor||!online)throw Error('Live editor access required');const key=scopeKey,n=++seq.current;try{const [data,vs]=await Promise.all([master(orgId),versions(orgId)]);if(scopeRef.current===key&&n===seq.current){setSnapshot({key,data,versions:vs});setLoadError('')}}catch(e){if(scopeRef.current===key&&n===seq.current)setLoadError(String(e));throw e}},[scopeKey,orgId,editor,online]);
  useEffect(()=>{if(editor)void refresh().catch(()=>{})},[editor,refresh]);
- const nav=editor?mainNav.filter(n=>(!['members','backup'].includes(n.key)||role==='owner')&&(!['master','settings','board','rules','staff','daily'].includes(n.key)||manager)):role==='teacher'?teacherNav:role==='branch_manager'?branchNav:restrictedNav;
+ const nav=editor?mainNav.filter(n=>(!['members','backup'].includes(n.key)||role==='owner')&&(!['master','autopilot-setup','settings','board','rules','staff','daily'].includes(n.key)||manager)):role==='teacher'?teacherNav:role==='branch_manager'?branchNav:restrictedNav;
  const active=nav.some(n=>n.key===route)?route:nav[0].key;
  function go(route:string,target?:{id:string;repair?:boolean}){setWeeklyAuto(false);setStudioTarget(route==='studio'&&target?target:null);setRoute(route);location.hash=route;setDrawer(false);setPalette(false);setQuery('')}
  useEffect(()=>{const fn=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setPalette(p=>!p)}if(e.key==='Escape'){setPalette(false);setDrawer(false)}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn)},[]);
@@ -122,7 +127,7 @@ function AuthenticatedApp(){
   if(!snap){if(loadError)return <div className="card"><h2>Could not load timetable data</h2><p role="alert" className="error">{loadError}</p><button onClick={()=>void refresh().catch(e=>report(String(e)))}>Retry</button></div>;return <Loader label="Loading academic records…"/>}
   const props={o:orgId,m:snap.data,versions:snap.versions,refresh,report,role:role??undefined};
   if(active==='studio'){if(studioTarget&&!snap.versions.some(v=>v.id===studioTarget.id))return <div className="card"><p className="error" role="alert">The selected weekly version is unavailable in this workspace. Reload before editing.</p><div className="toolbar"><button onClick={()=>void refresh().catch(e=>report(String(e)))}>Reload versions</button><button className="secondary" onClick={()=>go('weekly')}>Return to weekly review</button><button className="secondary" onClick={()=>go('studio')}>Open Studio normally</button></div></div>;return <Studio {...props} initialVersionId={studioTarget?.id} initialMode={studioTarget?.repair?'repair':'fill'}/>;}
-  if(active==='weekly')return <V8Weekly o={orgId} role={role??undefined} refresh={refresh} report={report} autoGenerate={weeklyAuto} onAutoConsumed={()=>setWeeklyAuto(false)} onConfigure={()=>go('master')} onStudio={(id,repair)=>go('studio',id?{id,repair}:undefined)}/>;
+  if(active==='weekly')return <V8Weekly o={orgId} role={role??undefined} refresh={refresh} report={report} autoGenerate={weeklyAuto} onAutoConsumed={()=>setWeeklyAuto(false)} onConfigure={()=>go(manager?'autopilot-setup':'studio')} onStudio={(id,repair)=>go('studio',id?{id,repair}:undefined)}/>;
   if(active==='staged')return <V7Staged {...props}/>;
   if(active==='rules'&&manager)return <V7Rules {...props}/>;
   if(active==='exams')return <V7Exams {...props}/>;
@@ -134,6 +139,7 @@ function AuthenticatedApp(){
   if(active==='export')return <V7ExportDesigner {...props}/>;
   if(active==='operations')return <StudioOperations {...props}/>;
   if(active==='calendar')return <CalendarEvents o={orgId} m={snap.data} refresh={refresh} report={report} readOnly={!manager}/>;
+  if(active==='autopilot-setup'&&manager)return <V9Setup {...props} onMaster={()=>go('master')} onRules={()=>go('rules')} onGenerate={()=>go('weekly')}/>;
   if(active==='master'&&manager)return <MasterView o={orgId} data={snap.data} refresh={refresh} report={report}/>;
   if(active==='imports')return <ImportCenter o={orgId} data={snap.data} versions={snap.versions} refresh={refresh} report={report} role={role??undefined}/>;
   if(active==='reports')return <StudioReports m={snap.data} versions={snap.versions}/>;

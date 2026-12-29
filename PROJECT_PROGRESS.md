@@ -1,3 +1,21 @@
+# GitHub V9 release branch
+
+This branch contains the reviewed V9 source, not the bundled portable build. Live V8 remains unchanged. Run `npm --prefix apps/web ci` and `npm --prefix apps/web run build` before launching the standalone test lab from this checkout. V9 test evidence below reflects the local release package; production migration/deployment was not performed.
+
+---
+
+# V9.0 Ultra Academic Autopilot — local source release checkpoint
+
+**2026-12-29.** Exact V8 baseline archive retained. Both editions upgraded together; no production deploy or data change. This checkpoint contains the new tested portable build and source, unchanged original scheduling engines, updated docs and the common additive migration `040_v9_verified_templates.sql` (SHA-256 `50f70d1020196a8ac60d0d8e5f36469c38c8c4cbf0c1caef35e590b284270f16`).
+
+Completed: isolated fictional Test Timetable Lab (editable rules/generation/export/reset), multi-PDF verified mapping and date/time review, manager-only readiness and assignment/weekly-target setup, reviewed recurring templates and optional preference generation, same-session portal change indicators, home/side navigation links, Windows launcher, docs, CI additions. Main vs Logic-specific existing logic preserved.
+
+Verification: build PASS; 210 frontend tests PASS including actual PDF files; 40 Python solver and API/integration tests passed; database PASS as documented; lab browser PASS; weekly mocked browser PASS; exact PDF browser fixture PASS. See [V9-VERIFICATION.md](V9-VERIFICATION.md) for exact evidence and limitations.
+
+Next executable step: verify actual tenant/backup and additive migration in staging, use the two Momentum PDFs for reviewed import, complete missing real scheduling inputs, then run a real authenticated draft and approve/publish only after manager confirmation. Do not repeat the baseline upgrade or deploy V9 until explicitly approved.
+
+---
+
 # V8.0 Ultra — Smart Auto Scheduler, Main Edition (Python/OR-Tools CP-SAT)
 
 **Release status: V8 is live at [https://rahul-gkp.github.io/ChronoPlan/](https://rahul-gkp.github.io/ChronoPlan/).** The owner explicitly approved deployment. The reviewed migrations 036–039 and separately named Main/Logic gateways were deployed before frontend publication. No external teacher shortcut, 040 migration, new room data, Cron activation or Railway configuration was included.

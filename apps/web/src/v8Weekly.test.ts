@@ -18,3 +18,42 @@ describe('V8 weekly generation',()=>{
  it('refuses other editor correlation, stale revisions and altered locked exam fields',async()=>{const c=context(),r=weeklyReadiness(c);const run=(returnJob:(p:any)=>any)=>weeklyStages(c,base,r,async(a,p)=>a==='list'?[]:returnJob(p),{stop:false},()=>{},()=>{},async()=>{},()=> 'mine');await expect(run(p=>({id:'other',clientRequestId:'someone',draftId:p.draftId,revision:7,status:'running'}))).rejects.toThrow('Another request');await expect(run(p=>({id:'job',clientRequestId:'mine',draftId:p.draftId,revision:7,status:'feasible',result:result([{...exam,title:'Existing session',locked:false},entry('new')])}))).rejects.toThrow('changed or omitted');expect(validPreview({valid:true,conflicts:[]})).toBe(true);expect(validPreview({valid:true,conflicts:[{code:'X',severity:'critical',message:'Conflict',sessionIds:[]}]})).toBe(false)});
  it('matches only exact week patterns across dates, not cancelled or vaguely similar entries',()=>{expect(compareWeeklyPattern([entry('previous','HO','2026-12-28'),{...entry('cancel','K','2026-12-28'),status:'cancelled'}],[entry('now'),entry('new','K')],'Asia/Kolkata')).toEqual({unchanged:1,newOrChanged:1,notRepeated:0})});
 });
+
+import {checkPatternSource,previousPattern,reviewPattern} from './v9WeeklyPattern';
+describe('V9 reviewed recurring preferences',()=>{
+ it('keeps current-rules generation independent of any historical pattern',()=>{
+  const c=context();
+  expect(stageRequest(c,base,[exam],{branchId:'HO',requirementIds:['q1']},[]).previousWeek).toEqual([]);
+ });
+ it('accepts only mapped regular lessons, strips source locks/status and never prefers exams',()=>{
+  const c=context(),source=previousPattern(c)!;
+  source.entries=[{...source.entries[0],locked:true,status:'confirmed_completed',actualStatus:'confirmed_completed'},...source.entries.slice(1),{...source.entries[0],id:'unknown',subjectId:null}];
+  const p=reviewPattern(c,source);
+  expect(p.eligible.map(x=>x.id)).toEqual(['old-ho','old-k']);
+  expect(p.eligible[0].locked).toBe(false);
+  expect(p.eligible[0].actualStatus).toBeUndefined();
+  expect(p.eligible[0].status).toBe('scheduled');
+  expect(p.excluded.map(x=>x.reason)).toEqual([expect.stringContaining('non-regular'),expect.stringContaining('Unverified regular')]);
+  expect(stageRequest(c,base,[exam],{branchId:'HO',requirementIds:['q1']},p.eligible).existing).toEqual([exam]);
+ });
+ it('surfaces stale eligibility and ambiguous or absent weekly targets without guessing',()=>{
+  const c=context(),source=previousPattern(c)!;
+  const before=reviewPattern(c,source);
+  c.request.requirements.push({...c.request.requirements[0],id:'other-duplicate'});
+  c.request.teachers[0].branchIds=['HO'];
+  const after=reviewPattern(c,source);
+  expect(after.signature).not.toBe(before.signature);
+  expect(after.eligible).toEqual([]);
+  expect(after.excluded[0].reason).toMatch(/Ambiguous/);
+  expect(after.excluded[1].reason).toMatch(/no longer an eligible/);
+  c.request.requirements=[];
+  expect(reviewPattern(c,source).excluded[0].reason).toMatch(/weekly lecture target/);
+ });
+ it('rejects a changed timezone, malformed or mismatched immutable source projection',()=>{
+  const c=context(),source=previousPattern(c)!;
+  expect(checkPatternSource(source,source.id)).toEqual(source);
+  expect(()=>checkPatternSource(source,'other-id')).toThrow(/Invalid template/);
+  expect(()=>checkPatternSource({...source,entries:[source.entries[0],source.entries[0]]},source.id)).toThrow(/Malformed/);
+  expect(()=>reviewPattern(c,{...source,timezone:'UTC'})).toThrow(/timezone/);
+ });
+});

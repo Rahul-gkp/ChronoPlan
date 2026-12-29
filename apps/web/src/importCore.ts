@@ -62,8 +62,8 @@ export function normalizedTime(s:string):string|null{
  if(m[3]){if(h<1||h>12)return null;h=h%12+(m[3].toUpperCase()==='PM'?12:0)}
  return String(h).padStart(2,'0')+':'+String(min).padStart(2,'0')
 }
-export type SourceEvidence={kind:'pdf';page:number;rect:[number,number,number,number]}|{kind:'sheet';row:number;header:number;column?:number;lastColumn?:number};
-export type ReviewRow={id:string;source:string;evidence?:SourceEvidence;raw?:string;confidence:'high'|'review'|'low';included:boolean;reviewed:boolean;fields:Record<string,string>;notes:string[]};
+export type SourceEvidence={kind:'pdf';page:number;fileKey?:string;rect:[number,number,number,number]}|{kind:'sheet';row:number;header:number;column?:number;lastColumn?:number};
+export type ReviewRow={id:string;source:string;evidence?:SourceEvidence;raw?:string;sourceDateText?:string;sourceDay?:number;marker?:'blocked'|'special'|'free'|'cancelled';confidence:'high'|'review'|'low';included:boolean;reviewed:boolean;fields:Record<string,string>;notes:string[]};
 export function mapRows(sheet:Sheet,headerIndex:number,mapping:Record<string,string>,columns:Column[]):ReviewRow[]{
  return sheet.rows.slice(headerIndex+1).map((r,i)=>({r,i})).filter(({r})=>r.some(v=>v.trim())).map(({r,i})=>{
  const fields=Object.fromEntries(columns.map(c=>[c.key,mapping[c.key]!==undefined?r[Number(mapping[c.key])]??'':'']));
@@ -160,6 +160,8 @@ export function checkTimetable(rows:ReviewRow[],m:Master,v:ScheduleVersion|undef
  if(!d||!a||!z||a>=z)e.push('Invalid or incomplete date/time range');else if(v&&!within(d,v.weekStart))e.push('Date is outside draft week');
  const b=resolve(f.branch||'',m.branches,'Branch',e),s=resolve(f.subject||'',m.subjects,'Subject',e,false),t=resolve(f.type||'',m.sessionTypes,'Session type',e);
  const typ=m.sessionTypes.find(x=>x.id===t?.id);
+ if((row.marker==='blocked'||/^X$/i.test(f.title?.trim()??''))&&typ&&(!typ.blocksResources||typ.countsWorkload||typ.teacherRequired||!typ.batchRequired||!!f.teacher?.trim()))e.push('X requires a distinct no-class blocking type with no assigned teacher, never an ordinary lecture');
+ if(row.marker==='free'&&typ&&(typ.countsWorkload||typ.teacherRequired||!!f.teacher?.trim()))e.push('Free period requires a non-teaching session type and no assigned teacher');
  const batches=many(f.batch||'',m.batches.filter(x=>!b||x.branchId===b.id),'Batch',e,typ?.batchRequired??true);
  const teachers=many(f.teacher||'',m.teachers,'Teacher',e,typ?.teacherRequired??true);
  const rooms=many(f.room||'',m.rooms.filter(x=>!b||x.branchId===b.id),'Room',e,!!(typ?.roomRequired||(m.roomsRequired&&typ?.blocksResources)));

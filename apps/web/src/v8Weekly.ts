@@ -59,16 +59,16 @@ export function restoreExistingTitles(old:Session[],r:GenerationResult):Generati
  const originals=new Map(old.map(e=>[e.id,e]));
  return {...r,entries:r.entries.map(e=>originals.has(e.id)&&e.title==='Existing session'?{...e,title:originals.get(e.id)!.title}:e)};
 }
-export function stageRequest(c:WeeklyContext,base:ScheduleVersion,entries:Session[],stage:{branchId:string;requirementIds:string[]}):WeeklyRequest{
+export function stageRequest(c:WeeklyContext,base:ScheduleVersion,entries:Session[],stage:{branchId:string;requirementIds:string[]},priorOverride?:readonly Session[]):WeeklyRequest{
  // Only soft prior-week preferences; never clone old exams, cancellations,
  // unavailable teachers or stale reservations into the new target week.
- const prior=(c.request.previousWeek??[]).filter(e=>e.status!=='cancelled'&&c.request.sessionTypes.some(t=>t.id===e.typeId&&regular(t.code)));
+ const prior=(priorOverride??c.request.previousWeek??[]).filter(e=>e.status!=='cancelled'&&c.request.sessionTypes.some(t=>t.id===e.typeId&&regular(t.code)));
  return {...c.request,draftId:base.id,revision:base.revision,mode:'fill',scopeBranchId:stage.branchId,timeLimitSeconds:12,previousWeek:prior,
    objectiveWeights:{stability:20},existing:entries,requirements:c.request.requirements.filter(r=>r.branchId===stage.branchId&&stage.requirementIds.includes(r.id))};
 }
 const sleep=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
 type Call=(action:string,payload?:GenerationRequest|{draftId?:string},id?:string)=>Promise<unknown>;
-export async function weeklyStages(c:WeeklyContext,base:ScheduleVersion,r:Readiness,call:Call,control:RunControl,emit:(line:StageProgress)=>void,status:(s:string)=>void,delay=sleep,uuid:()=>string=()=>crypto.randomUUID()){
+export async function weeklyStages(c:WeeklyContext,base:ScheduleVersion,r:Readiness,call:Call,control:RunControl,emit:(line:StageProgress)=>void,status:(s:string)=>void,delay=sleep,uuid:()=>string=()=>crypto.randomUUID(),priorOverride?:readonly Session[]){
  const m=contextMaster(c),eligible=m.requirements.filter(q=>r.readyIds.includes(q.id)),plan=stagePlan({...m,requirements:eligible},m.branches.filter(b=>b.active).map(b=>b.id),2);
  let entries=[...base.entries];const reasons=new Map<string,string>();
  for(let i=0;i<plan.length&&!control.stop;i++){
@@ -78,7 +78,7 @@ export async function weeklyStages(c:WeeklyContext,base:ScheduleVersion,r:Readin
   const active=await call('list',{draftId:base.id}) as StageJob[];
   if(!Array.isArray(active)||active.some(isActive))throw Error('A scheduler job is already active for this draft. Resume or cancel it in Studio first.');
   if(control.stop)break;
-  const token=uuid();let job=await call('generate',{...stageRequest(c,base,entries,s),clientRequestId:token}) as StageJob;
+  const token=uuid();let job=await call('generate',{...stageRequest(c,base,entries,s,priorOverride),clientRequestId:token}) as StageJob;
   if(!job?.id||job.clientRequestId!==token||job.draftId!==base.id||job.revision!==base.revision)throw Error('Another request owns that scheduling job. No proposal was saved.');
   control.job=job.id;
   const deadline=Date.now()+150000;

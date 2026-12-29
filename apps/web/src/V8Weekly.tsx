@@ -1,10 +1,11 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {CalendarPlus,ArrowRight,CheckCircle2,ClipboardCheck,DoorOpen,RefreshCw,ShieldCheck,StopCircle,TriangleAlert,Users,LockKeyhole,CalendarRange} from 'lucide-react';
 import type {Conflict,ScheduleVersion,Session} from '../../../packages/shared-types';
 import {rpc,scheduler} from './api';
 import {PanelHeader,Pill,SectionHero} from './secondary-ui';
 import ReviewPublishDialog,{QuickPublishCard} from './ReviewPublishDialog';
 import {addDay,formatTime,isoDay,roomRows,teacherRows,label,names} from './studioUtils';
+import {checkPatternSource,previousPattern,reviewPattern,type PatternSource,type TemplateMeta} from './v9WeeklyPattern';
 import {compareWeeklyPattern,contextChecked,contextMaster,validPreview,weeklyReadiness,weekMissing,weeklyStages,targetLabel,roomLabel,type RunControl,type StageProgress,type WeeklyContext} from './v8Weekly';
 import './v8-weekly.css';
 
@@ -12,13 +13,22 @@ type Props={o:string;role?:string;autoGenerate?:boolean;onAutoConsumed?:()=>void
 const errorText=(e:unknown)=>e instanceof Error?e.message:String(e);
 export default function V8Weekly({o,role,autoGenerate,onAutoConsumed,refresh,report,onConfigure,onStudio}:Props){
  const [context,setContext]=useState<WeeklyContext|null>(null),[checks,setChecks]=useState<Conflict[]|null>(null),[status,setStatus]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[lines,setLines]=useState<StageProgress[]>([]),[reasons,setReasons]=useState<Record<string,string>>({}),[acceptMissing,setAcceptMissing]=useState(false),[review,setReview]=useState<ScheduleVersion|null>(null),[confirmRooms,setConfirmRooms]=useState(false);
+ const [referenceMode,setReferenceMode]=useState<'rules'|'prior'|'template'>('rules'),[templates,setTemplates]=useState<TemplateMeta[]>([]),[templateId,setTemplateId]=useState(''),[templateReference,setTemplateReference]=useState<PatternSource|null>(null),[referenceLoading,setReferenceLoading]=useState(false),[referenceError,setReferenceError]=useState(''),[patternAck,setPatternAck]=useState('');
+ const referenceStamp=useRef(0);
  const active=useRef<RunControl|null>(null),mounted=useRef(false),refreshStamp=useRef(0),autoUsed=useRef(false);
  const manager=role==='owner'||role==='academic_manager',editor=manager||role==='operator';
  const ready=context?weeklyReadiness(context):null,m=context?contextMaster(context):null,v=context?.current??null,entries=v?.entries??[];
  const missing=context?weekMissing(context):[],missingCount=missing.reduce((sum,r)=>sum+r.count,0),target=context?.request.requirements.reduce((sum,r)=>sum+r.count,0)??0;
  const positive=entries.filter(e=>e.status!=='cancelled'),hasRooms=positive.filter(e=>e.roomIds.length>0).length;
  const compare=context?.previous?compareWeeklyPattern(context.previous.entries,entries,context.timezone):null;
- const canStart=editor&&!!context&&!!ready&&!ready.fatal.length&&!context.activeWork&&context.versions.length<=1&&(!v||v.state==='draft')&&(!v||missingCount>0);
+ const reference=useMemo(()=>{
+  if(!context||referenceMode==='rules')return {review:null,error:''};
+  const source=referenceMode==='prior'?previousPattern(context):templateReference;
+  if(!source)return {review:null,error:''};
+  try{return {review:reviewPattern(context,source),error:''}}catch(e){return {review:null,error:errorText(e)}}
+ },[context,referenceMode,templateReference]);
+ const pattern=reference.review,referenceConfirmed=referenceMode==='rules'||!!pattern&&pattern.eligible.length>0&&patternAck===pattern.signature&&!referenceLoading&&!referenceError;
+ const canStart=referenceConfirmed&&editor&&!!context&&!!ready&&!ready.fatal.length&&!context.activeWork&&context.versions.length<=1&&(!v||v.state==='draft')&&(!v||missingCount>0);
  const allowReview=!!v&&checks!==null&&!checks.some(c=>c.severity==='critical')&&!busy&&!context?.activeWork&&v.entries.length>0&&(!missingCount||acceptMissing);
  const live=()=>mounted.current;
  const say=(s:string)=>{if(live())setStatus(s)};
@@ -31,10 +41,31 @@ export default function V8Weekly({o,role,autoGenerate,onAutoConsumed,refresh,rep
  }
  async function fetchContext(){return contextChecked(await rpc<WeeklyContext>('cp_v8_weekly_context',{o}));}
  async function load(){
-  if(active.current)return;const stamp=++refreshStamp.current;setLoading(true);setError('');setChecks(null);setAcceptMissing(false);
+  if(active.current)return;const stamp=++refreshStamp.current;setLoading(true);setError('');setChecks(null);setAcceptMissing(false);setPatternAck('');
+  void reloadTemplates();
   try{const c=await fetchContext();if(!live()||stamp!==refreshStamp.current)return;setContext(c);const f=await checkVersion(c);if(live()&&stamp===refreshStamp.current)setChecks(f)}catch(e){if(live()&&stamp===refreshStamp.current)setError(errorText(e))}finally{if(live()&&stamp===refreshStamp.current)setLoading(false)}
  }
- useEffect(()=>{mounted.current=true;
+ async function reloadTemplates(){
+  try{const ts=await rpc<TemplateMeta[]>('cp_list_schedule_templates',{o});if(live()&&Array.isArray(ts))setTemplates(ts.filter(t=>t.active));}catch{/* Weekly generation still works using verified current rules. */}
+ }
+ function chooseMode(mode:'rules'|'prior'|'template'){referenceStamp.current++;setReferenceMode(mode);setPatternAck('');setReferenceError('');setTemplateId('');setTemplateReference(null);setReferenceLoading(false);}
+ async function chooseTemplate(id:string){
+  const seq=++referenceStamp.current;setTemplateId(id);setPatternAck('');setTemplateReference(null);setReferenceError('');setReferenceLoading(!!id);
+  if(!id)return;
+  try{const source=checkPatternSource(await rpc('cp_v9_template_reference',{o,template_id:id}),id);if(live()&&seq===referenceStamp.current)setTemplateReference(source)}catch(e){if(live()&&seq===referenceStamp.current)setReferenceError(errorText(e))}finally{if(live()&&seq===referenceStamp.current)setReferenceLoading(false)}
+ }
+ async function checkedPreference(c:WeeklyContext){
+  if(referenceMode==='rules')return [] as Session[];
+  try{
+   if(!referenceConfirmed||!pattern)throw Error('Confirm the reviewed optional pattern, or choose current rules only.');
+   const source=referenceMode==='prior'?previousPattern(c):checkPatternSource(await rpc('cp_v9_template_reference',{o,template_id:templateId}),templateId);
+   if(!source)throw Error('The reviewed source is unavailable.');
+   const fresh=reviewPattern(c,source);
+   if(fresh.signature!==patternAck||!fresh.eligible.length)throw Error('The source or its active scheduling assignments changed. Reload and review the pattern again.');
+   return fresh.eligible;
+  }catch(e){if(live())setPatternAck('');throw e}
+ }
+ useEffect(()=>{mounted.current=true;void reloadTemplates();
   // A Dashboard action is an in-memory, one-use intent. Refreshing a page or
   // reopening from navigation never writes a draft. Deferred tick also makes
   // strict-mode effect replay safe.
@@ -57,6 +88,7 @@ export default function V8Weekly({o,role,autoGenerate,onAutoConsumed,refresh,rep
    if(c.current&&weekMissing(c).length===0&&c.request.requirements.length){say('All configured targets are already covered. Review the saved draft.');return;}
    if(r.fatal.length){say('Set up the missing scheduling inputs before generating. No draft was created.');return;}
    if(!r.roomsRequired&&!allowWithoutRooms){setConfirmRooms(true);say('Automatic classroom allocation is off. Enable it after verifying room capacity, or explicitly continue without automatic rooms.');return;}
+   let prior=await checkedPreference(c);if(control.stop)return;
    if(!c.current){
     // Authoritative creation locks the organisation and rejects duplicate weeks.
     // A concurrent cron/editor can win; in that case reload and never create another.
@@ -68,10 +100,11 @@ export default function V8Weekly({o,role,autoGenerate,onAutoConsumed,refresh,rep
     if(control.stop)return;if(c.weekStart!==expectedWeek)throw Error('The organisation week rolled over during preparation. Review the saved draft in Studio.');setContext(c);
     r=weeklyReadiness(c);if(c.activeWork||c.versions.length!==1||!c.current||c.current.state!=='draft'||r.fatal.length||(!r.roomsRequired&&!allowWithoutRooms))throw Error('Draft or scheduling inputs changed during preparation. Reload before generating.');
     const f=await checkVersion(c);if(control.stop)return;setChecks(f);if(f?.some(x=>x.severity==='critical'))throw Error('A concurrent edit introduced a conflict. Review the current draft.');
+    prior=await checkedPreference(c);if(control.stop)return;
    }
    const base=c.current;if(!base||base.state!=='draft')throw Error('No editable next-week draft is available.');
    if(control.stop)return;
-   const proposal=await weeklyStages(c,base,r,call,control,l=>{if(live())setLines(xs=>[...xs,l])},say);
+   const proposal=await weeklyStages(c,base,r,call,control,l=>{if(live())setLines(xs=>[...xs,l])},say,undefined,undefined,prior);
    if(control.stop){say('Generation stopped. No generated sessions were saved.');return;}
    if(live())setReasons(Object.fromEntries(proposal.reasons));
    const existingIds=new Set(base.entries.map(e=>e.id)),added=proposal.entries.filter(e=>!existingIds.has(e.id));
@@ -110,7 +143,7 @@ export default function V8Weekly({o,role,autoGenerate,onAutoConsumed,refresh,rep
  const actionableMissing=missing.map(r=>({item:r,issue:ready?.issues.find(x=>x.requirementId===r.requirementId)?.reason??reasons[r.requirementId]}));
  if(!editor)return <div className="card">Timetable editor access is required for weekly generation.</div>;
  return <section className="cp-secondary v8-weekly">
-  <SectionHero eyebrow="V8 SMART AUTO SCHEDULER" title="Generate Next Week" description="Use current lecture requirements, teacher availability, locations and room capacities. Existing classes and examinations are protected; last week's regular schedule is only a soft preference." icon={CalendarPlus} actions={<button className="secondary" disabled={busy||loading} onClick={()=>void load()}><RefreshCw size={16}/> Reload review</button>}><Pill tone="neutral">Draft only until manager approval</Pill>{context&&<Pill>{context.weekStart} – {addDay(context.weekStart,6)}</Pill>}</SectionHero>
+  <SectionHero eyebrow="V9 ACADEMIC AUTOPILOT" title="Generate Next Week" description="Use current lecture requirements, teacher availability, locations and room capacities. Existing classes and examinations are protected; optional reviewed regular patterns are soft preferences only." icon={CalendarPlus} actions={<button className="secondary" disabled={busy||loading} onClick={()=>void load()}><RefreshCw size={16}/> Reload review</button>}><Pill tone="neutral">Draft only until manager approval</Pill>{context&&<Pill>{context.weekStart} – {addDay(context.weekStart,6)}</Pill>}</SectionHero>
   <div className="sec-panel">
    <PanelHeader title="Automatic weekly draft" description="One action prepares the next Monday–Sunday, fills valid missing lectures across all active branches, validates the combined result and saves additions as an undoable draft." icon={CalendarRange}/>
    {loading&&<p role="status">Loading current settings and saved next-week version…</p>}
@@ -118,11 +151,20 @@ export default function V8Weekly({o,role,autoGenerate,onAutoConsumed,refresh,rep
    {context?.activeWork? <div className="sec-callout"><TriangleAlert size={18}/><p>A generation run is already active for this week. Reload later or view its job in Studio. Neither engine will be started twice here.</p></div>:null}
    {context&&context.versions.length>1&&<p className="error" role="alert">Multiple versions already cover next week. Select the intended version in Studio; no automatic changes are permitted.</p>}
    {ready&&<><p><strong>Classrooms:</strong> {ready.roomsRequired?'Automatic allocation enabled for the configured policy.':'Automatic allocation is off. Start without rooms only by explicit choice.'}</p>
-    {context?.previous?<p><strong>Pattern reference:</strong> published week of {context.previous.weekStart}. Only regular lesson preferences are reused, never past exams or attendance.</p>:<p>No previous published week. Current master data alone will be used.</p>}
+    {context?.previous?<p><strong>Previous published pattern available:</strong> week of {context.previous.weekStart}. Optional use requires review below.</p>:<p>No immediately previous published week. Use current rules or a saved recurring template.</p>}
     {ready.fatal.length>0&&<div className="v8-week-issues"><strong>Setup needed</strong>{ready.fatal.map(x=><p key={x}>• {x}</p>)}{manager&&<button className="secondary" onClick={onConfigure}>Configure master data <ArrowRight size={16}/></button>}</div>}
     {!!ready.issues.length&&<details open><summary>{ready.issues.length} configured targets need attention</summary><ul>{ready.issues.map(x=><li key={x.requirementId}><strong>{targetLabel(m!,m!.requirements.find(r=>r.id===x.requirementId))}</strong><br/>{x.reason}</li>)}</ul></details>}
     {ready.issues.length>0&&!ready.fatal.length&&manager&&<button className="secondary" onClick={onConfigure}>Review missing master data</button>}
    </>}
+   {context&&<div className="v8-week-issues v9-week-pattern"><h3>Weekly placement preference</h3><p>Current verified requirements always determine the number of lectures. An old schedule can only suggest placements; it cannot create requirements or force an examination, teacher, classroom or unavailable period into next week.</p>
+    <label>Reference source<select value={referenceMode} disabled={busy||loading} onChange={e=>chooseMode(e.target.value as typeof referenceMode)}><option value="rules">Current scheduling rules only (one-click)</option><option value="prior" disabled={!context.previous}>Review previous published week</option><option value="template" disabled={!templates.length}>Review saved weekly template</option></select></label>
+    {referenceMode==='template'&&<label>Saved template<select value={templateId} disabled={busy||loading} onChange={e=>void chooseTemplate(e.target.value)}><option value="">Select a template</option>{templates.map(t=><option key={t.id} value={t.id}>{t.name} · {t.weekStart} · {t.entryCount} sessions</option>)}</select></label>}
+    {(referenceLoading||referenceError||reference.error)&&<p role="status" className={referenceError||reference.error?'error':''}>{referenceLoading?'Loading exact template snapshot…':referenceError||reference.error}</p>}
+    {pattern&&<><p><strong>{pattern.source.name} · {pattern.source.weekStart} · revision {pattern.source.revision}</strong></p><p>{pattern.eligible.length} currently mapped recurring placements may be preferred; {pattern.excluded.length} entries are excluded. Holiday, leave, travel, workload, room and all other current constraints still override preferences.</p>
+     {pattern.eligible.length>0&&<details><summary>Review eligible recurring placements ({pattern.eligible.length})</summary><div className="table-wrap"><table><thead><tr><th>Source day / time</th><th>Branch</th><th>Subject / batch</th><th>Teacher</th></tr></thead><tbody>{pattern.eligible.map(e=><tr key={e.id}><td>{isoDay(e.start,context.timezone)} · {formatTime(e.start,context.timezone)}–{formatTime(e.end,context.timezone)}</td><td>{label(context.request.branches,e.branchId)}</td><td>{label(context.request.subjects,e.subjectId)} · {names(context.request.batches,e.batchIds)}</td><td>{names(context.request.teachers,e.teacherIds)}</td></tr>)}</tbody></table></div></details>}
+     {pattern.excluded.length>0&&<details open><summary>Review excluded or stale placements ({pattern.excluded.length})</summary><div className="table-wrap"><table><thead><tr><th>Source lesson</th><th>Reason</th></tr></thead><tbody>{pattern.excluded.map(({entry:e,reason},i)=><tr key={i}><td>{e.title||label(context.request.subjects,e.subjectId)} · {names(context.request.batches,e.batchIds)}</td><td>{reason}</td></tr>)}</tbody></table></div></details>}
+     <label className="v8-week-ack"><input type="checkbox" disabled={busy||loading||!pattern.eligible.length} checked={patternAck===pattern.signature} onChange={e=>setPatternAck(e.target.checked?pattern.signature:'')}/> I reviewed this reference and want to use its eligible regular placements as preferences only. Never repeat exams, actual attendance, or previous locks automatically.</label></>}
+   </div>}
    {confirmRooms&&!busy&&<div className="v8-week-issues"><strong>Room setup is needed for automatic allocation</strong><p>Use verified classroom capacities and batch strengths, grouped by branch and building. Room numbers are not assumed.</p><div className="sec-actions">{manager&&<button className="secondary" onClick={onConfigure}>Configure rooms</button>}<button className="secondary" disabled={!canStart} onClick={()=>void run(true)}>Continue without automatic rooms</button></div></div>}
    <div className="sec-actions"><button disabled={busy||loading||!canStart} onClick={()=>void run(false)}><CalendarPlus size={17}/>{v?.state==='draft'&&v.entries.length?'Fill missing lectures':'Generate Next Week'}</button>{busy&&<button className="secondary" disabled={!!active.current?.committing} onClick={()=>void stop()}><StopCircle size={16}/> Stop generation</button>}<button className="secondary" disabled={busy||loading} onClick={()=>onStudio(currentId)}>Open in Timetable Studio <ArrowRight size={16}/></button></div>
    {status&&<p role="status" className="v8-week-status">{status}</p>}{error&&<p className="error" role="alert">{error}</p>}
